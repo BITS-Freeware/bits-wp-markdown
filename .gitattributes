@@ -2,6 +2,7 @@
 /.github export-ignore
 /PRODUCT.md export-ignore
 /DESIGN.md export-ignore
+/CLAUDE.md export-ignore
 /.distignore export-ignore
 /.gitattributes export-ignore
 /.gitignore export-ignore
