@@ -11,6 +11,7 @@ Thumbs.db
 # Agent / design process (not shipped on WordPress.org)
 PRODUCT.md
 DESIGN.md
+CLAUDE.md
 
 # Tests and PHPUnit
 tests
