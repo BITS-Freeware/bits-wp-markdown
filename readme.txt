@@ -4,7 +4,7 @@ Tags: markdown, editor, writing, comments, gutenberg
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.3
-Stable tag: 1.4.1
+Stable tag: 1.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,7 +18,7 @@ The plugin is developed by [Bristlecone IT Services](https://bristleconeit.com).
 
 = Writing surfaces =
 
-* **Markdown block** in the block editor, with a typography-first empty state, source, and preview
+* **Markdown block** in the block editor, with a typography-first empty state, source, and preview. Pressing Return in a list starts the next bullet or number; pressing it again on an empty item ends the list
 * **Optional Markdown-first editor** (off by default): new posts start with a Markdown block, and new blocks prefer Markdown instead of a paragraph
 * **Whole-document Markdown** for the Classic Editor, the REST API, and iA Writer’s Publish command
 * **Comment Markdown**, enabled separately
@@ -121,6 +121,10 @@ New previews and new saves omit the permalink `#` glyph. HTML already stored in 
 
 == Changelog ==
 
+= 1.5.0 =
+* New: pressing Return in a Markdown list starts the next item. Bullets repeat, numbered items count up and renumber the items below, and task items start unchecked.
+* New: pressing Return on an empty list item removes its bullet or number and leaves a blank line, which ends the list. Shift+Return still adds a plain line break.
+
 = 1.4.1 =
 * Security: updates the bundled math renderer (KaTeX 0.19.1) to close a gap that could let another script on the page bypass its safety restrictions.
 
@@ -174,6 +178,9 @@ New previews and new saves omit the permalink `#` glyph. HTML already stored in 
 * Jetpack Markdown coexistence: skip conversion while that module is active, then adopt existing Markdown posts.
 
 == Upgrade Notice ==
+
+= 1.5.0 =
+The Markdown block now continues bullet and numbered lists when you press Return.
 
 = 1.4.1 =
 Security update for the bundled math renderer. Recommended for all sites.
