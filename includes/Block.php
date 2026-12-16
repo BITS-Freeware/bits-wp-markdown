@@ -22,6 +22,15 @@ final class Block {
 
 	public function register_block(): void {
 		$block_js = BRISTLECONE_MARKDOWN_DIR . 'assets/js/block.js';
+		$lists_js = BRISTLECONE_MARKDOWN_DIR . 'assets/js/list-continuation.js';
+
+		wp_register_script(
+			'bristlecone-markdown-list-continuation',
+			BRISTLECONE_MARKDOWN_URL . 'assets/js/list-continuation.js',
+			array(),
+			file_exists( $lists_js ) ? (string) filemtime( $lists_js ) : BRISTLECONE_MARKDOWN_VERSION,
+			true
+		);
 
 		wp_register_script(
 			'bristlecone-markdown-block',
@@ -35,6 +44,7 @@ final class Block {
 				'wp-api-fetch',
 				'wp-data',
 				'wp-dom-ready',
+				'bristlecone-markdown-list-continuation',
 			),
 			file_exists( $block_js ) ? (string) filemtime( $block_js ) : BRISTLECONE_MARKDOWN_VERSION,
 			true

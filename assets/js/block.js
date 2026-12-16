@@ -134,6 +134,7 @@
 		var timer = useRef( null );
 		var previewRef = useRef( null );
 		var sourceRef = useRef( null );
+		var pendingSelection = useRef( null );
 		var postId = 0;
 		var isSelected = !! props.isSelected;
 		var isEmpty = ! markdown || markdown.trim() === '';
@@ -166,6 +167,55 @@
 			next[ sourceKey ] = value;
 			props.setAttributes( next );
 		}
+
+		/**
+		 * Continue a list on Return, or end it on an empty item.
+		 *
+		 * Shift+Return, IME composition, and Return with a modifier keep the
+		 * textarea's plain newline.
+		 *
+		 * @param {KeyboardEvent} event Key event from the source field.
+		 */
+		function handleSourceKeyDown( event ) {
+			var nativeEvent = event.nativeEvent || event;
+			if (
+				event.key !== 'Enter' ||
+				event.shiftKey ||
+				event.altKey ||
+				event.ctrlKey ||
+				event.metaKey ||
+				nativeEvent.isComposing ||
+				event.keyCode === 229
+			) {
+				return;
+			}
+			var lists = window.bristleconeMarkdownListContinuation;
+			var node = event.target;
+			if ( ! lists || typeof lists.continueList !== 'function' || ! node || typeof node.value !== 'string' ) {
+				return;
+			}
+			var edit = lists.continueList( node.value, node.selectionStart, node.selectionEnd );
+			if ( ! edit ) {
+				return;
+			}
+			event.preventDefault();
+			pendingSelection.current = [ edit.selectionStart, edit.selectionEnd ];
+			setSource( edit.value );
+		}
+
+		// Put the caret back after a list edit replaces the source text.
+		useLayoutEffect(
+			function () {
+				var selection = pendingSelection.current;
+				var node = sourceRef.current;
+				if ( ! selection || ! node || typeof node.setSelectionRange !== 'function' ) {
+					return;
+				}
+				pendingSelection.current = null;
+				node.setSelectionRange( selection[ 0 ], selection[ 1 ] );
+			},
+			[ markdown ]
+		);
 
 		function fetchPreview( source ) {
 			apiFetch( {
@@ -267,6 +317,7 @@
 				className: 'bristlecone-markdown-source',
 				value: markdown,
 				onChange: setSource,
+				onKeyDown: handleSourceKeyDown,
 				'aria-label': __( 'Markdown', 'bristlecone-markdown' ),
 				ref: sourceRef,
 			} );

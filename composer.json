@@ -35,7 +35,11 @@
     }
   },
   "scripts": {
-    "test": "phpunit",
+    "test": [
+      "phpunit",
+      "@test:js"
+    ],
+    "test:js": "node --test tests/js/list-continuation.test.js",
     "release": "@php bin/build-release.php"
   }
 }
