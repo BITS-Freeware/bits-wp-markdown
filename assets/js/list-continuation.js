@@ -6,6 +6,10 @@
  * and task items start unchecked. Pressing Return on an item that has no text
  * removes its marker and leaves a blank line, which ends the list.
  *
+ * continueList() is the pure text logic, used by the Markdown block through its
+ * own state. attach() wires the same behavior to a plain textarea, such as the
+ * Classic Editor's text box.
+ *
  * Plain JavaScript with no dependencies. In the browser it is exposed as
  * window.bristleconeMarkdownListContinuation; under Node it is a CommonJS module
  * so the tests can load it.
@@ -260,7 +264,110 @@
 		};
 	}
 
+	/**
+	 * The smallest range of `before` that, replaced, turns it into `after`.
+	 *
+	 * @param {string} before Old text.
+	 * @param {string} after  New text.
+	 * @return {{start: number, end: number, text: string}} Range in `before` and its replacement.
+	 */
+	function diffRange( before, after ) {
+		var start = 0;
+		var limit = Math.min( before.length, after.length );
+		while ( start < limit && before.charAt( start ) === after.charAt( start ) ) {
+			start++;
+		}
+		var endBefore = before.length;
+		var endAfter = after.length;
+		while ( endBefore > start && endAfter > start && before.charAt( endBefore - 1 ) === after.charAt( endAfter - 1 ) ) {
+			endBefore--;
+			endAfter--;
+		}
+		return {
+			start: start,
+			end: endBefore,
+			text: after.slice( start, endAfter ),
+		};
+	}
+
+	/**
+	 * Whether a key event is a plain Return that list continuation may take.
+	 *
+	 * Shift+Return, Return with another modifier, and IME composition keep the
+	 * plain newline.
+	 *
+	 * @param {KeyboardEvent} event Key event (native or React).
+	 * @return {boolean} True for a plain Return.
+	 */
+	function isPlainReturn( event ) {
+		var nativeEvent = event.nativeEvent || event;
+		return (
+			event.key === 'Enter' &&
+			! event.shiftKey &&
+			! event.altKey &&
+			! event.ctrlKey &&
+			! event.metaKey &&
+			! nativeEvent.isComposing &&
+			event.keyCode !== 229
+		);
+	}
+
+	/**
+	 * Apply an edit to a plain textarea, keeping the browser's undo history.
+	 *
+	 * @param {HTMLTextAreaElement} textarea The field.
+	 * @param {Object}              edit     Result of continueList().
+	 */
+	function applyToTextarea( textarea, edit ) {
+		var range = diffRange( textarea.value, edit.value );
+		var doc = textarea.ownerDocument;
+		var inserted = false;
+		textarea.focus();
+		textarea.setSelectionRange( range.start, range.end );
+		if ( doc && typeof doc.execCommand === 'function' ) {
+			try {
+				inserted = range.text === '' ? doc.execCommand( 'delete', false ) : doc.execCommand( 'insertText', false, range.text );
+			} catch ( e ) {
+				inserted = false;
+			}
+		}
+		if ( ! inserted || textarea.value !== edit.value ) {
+			// No editing command: set the text directly and announce the change.
+			textarea.value = edit.value;
+			textarea.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+		}
+		textarea.setSelectionRange( edit.selectionStart, edit.selectionEnd );
+	}
+
+	/**
+	 * Turn on list continuation for a plain textarea.
+	 *
+	 * @param {?HTMLTextAreaElement} textarea The field; ignored when missing.
+	 * @return {boolean} Whether the field was set up.
+	 */
+	function attach( textarea ) {
+		if ( ! textarea || typeof textarea.addEventListener !== 'function' || textarea.getAttribute( 'data-bristlecone-markdown-lists' ) === '1' ) {
+			return false;
+		}
+		textarea.setAttribute( 'data-bristlecone-markdown-lists', '1' );
+		textarea.addEventListener( 'keydown', function ( event ) {
+			if ( event.defaultPrevented || ! isPlainReturn( event ) ) {
+				return;
+			}
+			var edit = continueList( textarea.value, textarea.selectionStart, textarea.selectionEnd );
+			if ( ! edit ) {
+				return;
+			}
+			event.preventDefault();
+			applyToTextarea( textarea, edit );
+		} );
+		return true;
+	}
+
 	return {
 		continueList: continueList,
+		diffRange: diffRange,
+		isPlainReturn: isPlainReturn,
+		attach: attach,
 	};
 } );
