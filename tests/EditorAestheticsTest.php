@@ -21,10 +21,10 @@ final class EditorAestheticsTest extends TestCase {
 
 		$this->assertIsString( $plugin );
 		$this->assertIsString( $readme );
-		$this->assertMatchesRegularExpression( '/^\s*\*\s*Version:\s*1\.4\.1$/m', $plugin );
-		$this->assertStringContainsString( "define( 'BRISTLECONE_MARKDOWN_VERSION', '1.4.1' );", $plugin );
-		$this->assertMatchesRegularExpression( '/^Stable tag:\s*1\.4\.1$/m', $readme );
-		$this->assertStringContainsString( '= 1.4.1 =', $readme );
+		$this->assertMatchesRegularExpression( '/^\s*\*\s*Version:\s*1\.5\.0$/m', $plugin );
+		$this->assertStringContainsString( "define( 'BRISTLECONE_MARKDOWN_VERSION', '1.5.0' );", $plugin );
+		$this->assertMatchesRegularExpression( '/^Stable tag:\s*1\.5\.0$/m', $readme );
+		$this->assertStringContainsString( '= 1.5.0 =', $readme );
 	}
 
 	public function test_initial_slash_opens_block_search(): void {
@@ -33,6 +33,30 @@ final class EditorAestheticsTest extends TestCase {
 		$this->assertStringContainsString( "value === '/' && openSlashInserter( props.clientId )", $js );
 		$this->assertStringContainsString( '__experimentalSlashInserter: true', $js );
 		$this->assertStringContainsString( "createBlock( 'core/paragraph' )", $js );
+	}
+
+	public function test_return_continues_lists_in_the_source_field(): void {
+		$js     = file_get_contents( $this->plugin_root() . '/assets/js/block.js' );
+		$lists  = file_get_contents( $this->plugin_root() . '/assets/js/list-continuation.js' );
+		$php    = file_get_contents( $this->plugin_root() . '/includes/Block.php' );
+		$readme = file_get_contents( $this->plugin_root() . '/readme.txt' );
+		$this->assertIsString( $js );
+		$this->assertIsString( $lists );
+		$this->assertIsString( $php );
+		$this->assertIsString( $readme );
+
+		// The source field hands Return to the list helper, which the tests in tests/js cover.
+		$this->assertStringContainsString( 'onKeyDown: handleSourceKeyDown', $js );
+		$this->assertStringContainsString( 'window.bristleconeMarkdownListContinuation', $js );
+		$this->assertStringContainsString( 'event.shiftKey', $js );
+		$this->assertStringContainsString( 'isComposing', $js );
+		$this->assertStringContainsString( 'root.bristleconeMarkdownListContinuation = api', $lists );
+
+		// The helper loads before the block script.
+		$this->assertStringContainsString( "'bristlecone-markdown-list-continuation',\n\t\t\tBRISTLECONE_MARKDOWN_URL . 'assets/js/list-continuation.js'", $php );
+		$this->assertMatchesRegularExpression( "/'wp-dom-ready',\\s*'bristlecone-markdown-list-continuation',\\s*\\)/", $php );
+
+		$this->assertStringContainsString( 'Pressing Return in a list starts the next bullet or number', $readme );
 	}
 
 	public function test_source_uses_plain_text_and_placeholder(): void {
