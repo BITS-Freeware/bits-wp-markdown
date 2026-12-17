@@ -18,6 +18,44 @@ final class Assets {
 	public function register(): void {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_frontend' ) );
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_editor' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_classic_editor' ) );
+	}
+
+	/**
+	 * List continuation for the Classic Editor's text box on Markdown post types.
+	 *
+	 * @param string $hook_suffix Admin page hook.
+	 */
+	public function enqueue_classic_editor( $hook_suffix ): void {
+		if ( 'post.php' !== $hook_suffix && 'post-new.php' !== $hook_suffix ) {
+			return;
+		}
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || ! self::wants_classic_list_continuation( (string) $screen->post_type, $screen->is_block_editor(), Settings::instance()->enabled_post_types() ) ) {
+			return;
+		}
+
+		// Block::register_block() registers the list helper on init.
+		$classic_js = BRISTLECONE_MARKDOWN_DIR . 'assets/js/classic-editor.js';
+
+		wp_enqueue_script(
+			'bristlecone-markdown-classic-editor',
+			BRISTLECONE_MARKDOWN_URL . 'assets/js/classic-editor.js',
+			array( 'bristlecone-markdown-list-continuation' ),
+			file_exists( $classic_js ) ? (string) filemtime( $classic_js ) : BRISTLECONE_MARKDOWN_VERSION,
+			true
+		);
+	}
+
+	/**
+	 * Whether a Classic Editor screen gets list continuation.
+	 *
+	 * @param string       $post_type       Screen post type.
+	 * @param bool         $is_block_editor Whether the screen is the block editor.
+	 * @param list<string> $enabled_types   Post types with whole-document Markdown.
+	 */
+	public static function wants_classic_list_continuation( string $post_type, bool $is_block_editor, array $enabled_types ): bool {
+		return ! $is_block_editor && '' !== $post_type && in_array( $post_type, $enabled_types, true );
 	}
 
 	public function enqueue_frontend(): void {

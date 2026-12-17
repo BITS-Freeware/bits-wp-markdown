@@ -172,26 +172,17 @@
 		 * Continue a list on Return, or end it on an empty item.
 		 *
 		 * Shift+Return, IME composition, and Return with a modifier keep the
-		 * textarea's plain newline.
+		 * textarea's plain newline (see isPlainReturn).
 		 *
 		 * @param {KeyboardEvent} event Key event from the source field.
 		 */
 		function handleSourceKeyDown( event ) {
-			var nativeEvent = event.nativeEvent || event;
-			if (
-				event.key !== 'Enter' ||
-				event.shiftKey ||
-				event.altKey ||
-				event.ctrlKey ||
-				event.metaKey ||
-				nativeEvent.isComposing ||
-				event.keyCode === 229
-			) {
+			var lists = window.bristleconeMarkdownListContinuation;
+			if ( ! lists || typeof lists.continueList !== 'function' || ! lists.isPlainReturn( event ) ) {
 				return;
 			}
-			var lists = window.bristleconeMarkdownListContinuation;
 			var node = event.target;
-			if ( ! lists || typeof lists.continueList !== 'function' || ! node || typeof node.value !== 'string' ) {
+			if ( ! node || typeof node.value !== 'string' ) {
 				return;
 			}
 			var edit = lists.continueList( node.value, node.selectionStart, node.selectionEnd );
