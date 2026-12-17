@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Bristlecone\Markdown\Tests;
 
+use Bristlecone\Markdown\Assets;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -21,10 +22,10 @@ final class EditorAestheticsTest extends TestCase {
 
 		$this->assertIsString( $plugin );
 		$this->assertIsString( $readme );
-		$this->assertMatchesRegularExpression( '/^\s*\*\s*Version:\s*1\.5\.0$/m', $plugin );
-		$this->assertStringContainsString( "define( 'BRISTLECONE_MARKDOWN_VERSION', '1.5.0' );", $plugin );
-		$this->assertMatchesRegularExpression( '/^Stable tag:\s*1\.5\.0$/m', $readme );
-		$this->assertStringContainsString( '= 1.5.0 =', $readme );
+		$this->assertMatchesRegularExpression( '/^\s*\*\s*Version:\s*1\.6\.0$/m', $plugin );
+		$this->assertStringContainsString( "define( 'BRISTLECONE_MARKDOWN_VERSION', '1.6.0' );", $plugin );
+		$this->assertMatchesRegularExpression( '/^Stable tag:\s*1\.6\.0$/m', $readme );
+		$this->assertStringContainsString( '= 1.6.0 =', $readme );
 	}
 
 	public function test_initial_slash_opens_block_search(): void {
@@ -48,8 +49,7 @@ final class EditorAestheticsTest extends TestCase {
 		// The source field hands Return to the list helper, which the tests in tests/js cover.
 		$this->assertStringContainsString( 'onKeyDown: handleSourceKeyDown', $js );
 		$this->assertStringContainsString( 'window.bristleconeMarkdownListContinuation', $js );
-		$this->assertStringContainsString( 'event.shiftKey', $js );
-		$this->assertStringContainsString( 'isComposing', $js );
+		$this->assertStringContainsString( 'lists.isPlainReturn( event )', $js );
 		$this->assertStringContainsString( 'root.bristleconeMarkdownListContinuation = api', $lists );
 
 		// The helper loads before the block script.
@@ -57,6 +57,27 @@ final class EditorAestheticsTest extends TestCase {
 		$this->assertMatchesRegularExpression( "/'wp-dom-ready',\\s*'bristlecone-markdown-list-continuation',\\s*\\)/", $php );
 
 		$this->assertStringContainsString( 'Pressing Return in a list starts the next bullet or number', $readme );
+	}
+
+	public function test_classic_editor_text_box_continues_lists(): void {
+		$classic = file_get_contents( $this->plugin_root() . '/assets/js/classic-editor.js' );
+		$assets  = file_get_contents( $this->plugin_root() . '/includes/Assets.php' );
+		$readme  = file_get_contents( $this->plugin_root() . '/readme.txt' );
+		$this->assertIsString( $classic );
+		$this->assertIsString( $assets );
+		$this->assertIsString( $readme );
+
+		$this->assertStringContainsString( "lists.attach( document.getElementById( 'content' ) )", $classic );
+		$this->assertStringContainsString( 'add_action( \'admin_enqueue_scripts\', array( $this, \'enqueue_classic_editor\' ) );', $assets );
+		$this->assertMatchesRegularExpression( "/'bristlecone-markdown-classic-editor',\\s*BRISTLECONE_MARKDOWN_URL \\. 'assets\\/js\\/classic-editor\\.js',\\s*array\\( 'bristlecone-markdown-list-continuation' \\)/", $assets );
+		$this->assertStringContainsString( 'The Classic Editor’s text box continues lists on Return', $readme );
+
+		// Only Classic Editor screens of post types with whole-document Markdown.
+		$this->assertTrue( Assets::wants_classic_list_continuation( 'post', false, array( 'post', 'page' ) ) );
+		$this->assertFalse( Assets::wants_classic_list_continuation( 'post', true, array( 'post', 'page' ) ) );
+		$this->assertFalse( Assets::wants_classic_list_continuation( 'product', false, array( 'post', 'page' ) ) );
+		$this->assertFalse( Assets::wants_classic_list_continuation( '', false, array( 'post', 'page' ) ) );
+		$this->assertFalse( Assets::wants_classic_list_continuation( 'post', false, array() ) );
 	}
 
 	public function test_source_uses_plain_text_and_placeholder(): void {

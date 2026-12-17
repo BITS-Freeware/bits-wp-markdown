@@ -4,7 +4,7 @@ Tags: markdown, editor, writing, comments, gutenberg
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.3
-Stable tag: 1.5.0
+Stable tag: 1.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -20,7 +20,7 @@ The plugin is developed by [Bristlecone IT Services](https://bristleconeit.com).
 
 * **Markdown block** in the block editor, with a typography-first empty state, source, and preview. Pressing Return in a list starts the next bullet or number; pressing it again on an empty item ends the list
 * **Optional Markdown-first editor** (off by default): new posts start with a Markdown block, and new blocks prefer Markdown instead of a paragraph
-* **Whole-document Markdown** for the Classic Editor, the REST API, and iA Writer’s Publish command
+* **Whole-document Markdown** for the Classic Editor, the REST API, and iA Writer’s Publish command. The Classic Editor’s text box continues lists on Return, the same as the Markdown block
 * **Comment Markdown**, enabled separately
 
 HTML is stored in `post_content` (and in the block’s saved markup). The Markdown source is kept in `post_content_filtered` for document-mode posts, so the site still displays if you deactivate the plugin.
@@ -121,6 +121,9 @@ New previews and new saves omit the permalink `#` glyph. HTML already stored in 
 
 == Changelog ==
 
+= 1.6.0 =
+* New: the Classic Editor's text box continues bullet and numbered lists on Return, the same as the Markdown block, for post types with whole-document Markdown. Undo works as usual.
+
 = 1.5.0 =
 * New: pressing Return in a Markdown list starts the next item. Bullets repeat, numbered items count up and renumber the items below, and task items start unchecked.
 * New: pressing Return on an empty list item removes its bullet or number and leaves a blank line, which ends the list. Shift+Return still adds a plain line break.
@@ -178,6 +181,9 @@ New previews and new saves omit the permalink `#` glyph. HTML already stored in 
 * Jetpack Markdown coexistence: skip conversion while that module is active, then adopt existing Markdown posts.
 
 == Upgrade Notice ==
+
+= 1.6.0 =
+The Classic Editor's text box now continues bullet and numbered lists when you press Return.
 
 = 1.5.0 =
 The Markdown block now continues bullet and numbered lists when you press Return.

@@ -114,3 +114,114 @@ test( 'works mid-document', () => {
 		'Intro\n\n- one\n- |\n\nOutro'
 	);
 } );
+
+const { diffRange, isPlainReturn, attach } = require( '../../assets/js/list-continuation.js' );
+
+test( 'diffRange finds the smallest replaced range', () => {
+	assert.deepEqual( diffRange( '- a', '- a\n- ' ), { start: 3, end: 3, text: '\n- ' } );
+	assert.deepEqual( diffRange( '- a\n- ', '- a\n\n' ), { start: 4, end: 6, text: '\n' } );
+	assert.deepEqual( diffRange( '1. a\n2. b', '1. a\n2. \n3. b' ), { start: 8, end: 8, text: '\n3. ' } );
+	assert.deepEqual( diffRange( 'same', 'same' ), { start: 4, end: 4, text: '' } );
+} );
+
+test( 'isPlainReturn accepts only an unmodified Return outside composition', () => {
+	assert.equal( isPlainReturn( { key: 'Enter' } ), true );
+	assert.equal( isPlainReturn( { key: 'Enter', nativeEvent: { isComposing: false } } ), true );
+	assert.equal( isPlainReturn( { key: 'a' } ), false );
+	assert.equal( isPlainReturn( { key: 'Enter', shiftKey: true } ), false );
+	assert.equal( isPlainReturn( { key: 'Enter', altKey: true } ), false );
+	assert.equal( isPlainReturn( { key: 'Enter', ctrlKey: true } ), false );
+	assert.equal( isPlainReturn( { key: 'Enter', metaKey: true } ), false );
+	assert.equal( isPlainReturn( { key: 'Enter', isComposing: true } ), false );
+	assert.equal( isPlainReturn( { key: 'Enter', nativeEvent: { isComposing: true } } ), false );
+	assert.equal( isPlainReturn( { key: 'Enter', keyCode: 229 } ), false );
+} );
+
+/**
+ * A stand-in for a textarea, enough for attach().
+ *
+ * @param {string}   value       Initial text.
+ * @param {?Function} execCommand Document editing command, or null for none.
+ */
+function fakeTextarea( value, execCommand ) {
+	const attributes = {};
+	const field = {
+		value,
+		selectionStart: value.length,
+		selectionEnd: value.length,
+		inputEvents: 0,
+		handler: null,
+		ownerDocument: execCommand ? { execCommand: ( ...args ) => execCommand( field, ...args ) } : {},
+		focus() {},
+		setSelectionRange( start, end ) {
+			field.selectionStart = start;
+			field.selectionEnd = end;
+		},
+		getAttribute: ( name ) => ( name in attributes ? attributes[ name ] : null ),
+		setAttribute: ( name, val ) => {
+			attributes[ name ] = String( val );
+		},
+		addEventListener( type, handler ) {
+			assert.equal( type, 'keydown' );
+			field.handler = handler;
+		},
+		dispatchEvent( event ) {
+			if ( event.type === 'input' ) {
+				field.inputEvents++;
+			}
+			return true;
+		},
+		press( init ) {
+			let prevented = false;
+			field.handler( Object.assign( { key: 'Enter', defaultPrevented: false, preventDefault: () => ( prevented = true ) }, init ) );
+			return prevented;
+		},
+	};
+	return field;
+}
+
+test( 'attach continues lists in a plain textarea through the editing command', () => {
+	const commands = [];
+	const field = fakeTextarea( '1. one', ( target, command, ui, text ) => {
+		commands.push( command );
+		target.value = target.value.slice( 0, target.selectionStart ) + ( text || '' ) + target.value.slice( target.selectionEnd );
+		return true;
+	} );
+	assert.equal( attach( field ), true );
+	assert.equal( attach( field ), false, 'a second attach is ignored' );
+
+	assert.equal( field.press(), true );
+	assert.equal( field.value, '1. one\n2. ' );
+	assert.equal( field.selectionStart, field.value.length );
+
+	assert.equal( field.press(), true );
+	assert.equal( field.value, '1. one\n\n' );
+	assert.equal( field.selectionStart, field.value.length );
+	assert.deepEqual( commands, [ 'insertText', 'insertText' ] );
+	assert.equal( field.inputEvents, 0 );
+} );
+
+test( 'attach falls back to setting the text when there is no editing command', () => {
+	const field = fakeTextarea( '- one', null );
+	attach( field );
+	assert.equal( field.press(), true );
+	assert.equal( field.value, '- one\n- ' );
+	assert.equal( field.selectionStart, field.value.length );
+	assert.equal( field.inputEvents, 1 );
+} );
+
+test( 'attach leaves other keys and plain text alone', () => {
+	const field = fakeTextarea( 'Plain', null );
+	attach( field );
+	assert.equal( field.press(), false );
+	assert.equal( field.press( { shiftKey: true } ), false );
+	field.value = '- one';
+	field.selectionStart = field.selectionEnd = 5;
+	assert.equal( field.press( { shiftKey: true } ), false );
+	assert.equal( field.press( { defaultPrevented: true } ), false );
+	assert.equal( field.value, '- one' );
+} );
+
+test( 'attach ignores a missing field', () => {
+	assert.equal( attach( null ), false );
+} );
