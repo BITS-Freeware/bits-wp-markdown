@@ -3,7 +3,7 @@
 <!-- impeccable:product-schema 1 -->
 
 <!--
-  Bristlecone Markdown (WordPress plugin, repo Zyniker13/bits-wp-markdown).
+  Bristlecone Markdown (WordPress plugin, repository BITS-Freeware/bits-wp-markdown).
   Inferred from readme.txt, README.md, docs/plugin-home.md, and the 1.2.0
   block-editor writing-surface brief. Visual direction is not recorded here;
   see DESIGN.md.
@@ -50,7 +50,7 @@ Confirmed:
 - Named product: **Bristlecone Markdown**. Vendor: Bristlecone IT Services.
 - Must not claim official affiliation with Automattic, Jetpack, iA, or iA Writer.
 - Must not ship Jetpack logos or Jetpack purple as brand chrome.
-- Must not import FlexInvoice (or other sibling-product) visual tokens: paper/ink/teal, Newsreader display, SaaS app chrome.
+- Must not import another product's visual tokens: paper/ink/teal palettes, Newsreader display, SaaS app chrome.
 
 Undecided / out of scope for design tickets:
 
@@ -64,7 +64,7 @@ Undecided / out of scope for design tickets:
 - Name: **Bristlecone Markdown**.
 - Voice: professional, precise, short. Prefer statements of behavior over slogans. Not a SaaS landing page.
 - The block title in the inserter is **Markdown**. Inspector copy may say Bristlecone Markdown for orientation.
-- Visual identity for the **block editor writing surface** is typography-first and minimal-chrome (see DESIGN.md). It is not Jetpack’s brand and not FlexInvoice’s ledger.
+- Visual identity for the **block editor writing surface** is typography-first and minimal-chrome (see DESIGN.md). It is not Jetpack’s brand and not another product’s ledger look.
 
 ## Evidence on Hand
 

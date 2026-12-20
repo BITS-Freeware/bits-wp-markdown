@@ -70,7 +70,7 @@ This file locks that **block editor writing surface**. Product meaning (Jetpack 
 
 There is **no plugin brand palette** on this surface. Text, links, and heading color inherit the editor. Surfaces are transparent.
 
-Do not introduce Jetpack purple, FlexInvoice teal, Inter-on-gradient SaaS blues, or a forced white card (`#fff`) behind preview.
+Do not introduce Jetpack purple, a ledger-style teal, Inter-on-gradient SaaS blues, or a forced white card (`#fff`) behind preview.
 
 Error copy uses Gutenberg `Notice` (warning status). Do not wrap the whole block in an extra bordered shell when preview fails.
 
@@ -86,11 +86,11 @@ Three roles, three faces:
 | **Source** | `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace` at 15px / 1.6 | Selected Source `PlainText` |
 | **Preview / front-end** | Theme + `.bristlecone-markdown` in `frontend.css` | Preview tab and published posts |
 
-**The Inherit Placeholder Rule.** Do not hardcode Georgia, Newsreader, or a plugin serif. Mahler’s title-serif theme should look like Jetpack’s empty state *because the theme serif shows through*, not because we shipped a display face.
+**The Inherit Placeholder Rule.** Do not hardcode Georgia, Newsreader, or a plugin serif. A theme with a serif title face should look like Jetpack’s empty state *because the theme serif shows through*, not because we shipped a display face.
 
 **The Source Mono Rule.** Monospace is for Markdown source fidelity, not a “technical” costume on preview or placeholder.
 
-**The No Second Brand Rule.** Do not load Newsreader, Source Sans 3, Geist, or Inter as plugin fonts. Do not copy FlexInvoice paper/ink/teal.
+**The No Second Brand Rule.** Do not load Newsreader, Source Sans 3, Geist, or Inter as plugin fonts. Do not copy another product's paper/ink/teal palette.
 
 Placeholder string (i18n, textdomain `bristlecone-markdown`):
 
@@ -163,7 +163,7 @@ Preview REST failure: Gutenberg `Notice`, warning, not dismissible. Margin above
 ### Don't:
 
 - **Don't** ship Jetpack logos, purple, or the Jetpack block name as branding.
-- **Don't** import FlexInvoice paper / ink / teal / Newsreader, or Inter-gradient SaaS chrome.
+- **Don't** import another product's paper / ink / teal / Newsreader look, or Inter-gradient SaaS chrome.
 - **Don't** put Component Library textarea chrome (label well, border, resize grip) on the writing surface.
 - **Don't** change published `.bristlecone-markdown` look for this aesthetic pass.
 - **Don't** introduce a JS bundler to achieve these styles.

@@ -1,4 +1,9 @@
 <?php
+/**
+ * Compatibility aliases for existing Markdown Gutenberg blocks.
+ *
+ * @package BristleconeMarkdown
+ */
 
 declare(strict_types=1);
 
@@ -21,15 +26,30 @@ final class JetpackMarkdownBlock {
 	public const SCAN_NOTICE_KEY  = 'bristlecone_markdown_scan_result';
 	public const SCAN_ACTION_NAME = 'bristlecone_markdown_scan_blocks';
 
+	/**
+	 * Shared instance.
+	 *
+	 * @var self|null
+	 */
 	private static ?self $instance = null;
 
-	/** @var array<string, BlockAlias> */
+	/**
+	 * Adopted aliases keyed by block name.
+	 *
+	 * @var array<string, BlockAlias>
+	 */
 	private array $adopting = array();
 
+	/**
+	 * Shared instance.
+	 */
 	public static function instance(): self {
 		return self::$instance ??= new self();
 	}
 
+	/**
+	 * Hook alias registration, saving, and the Tools page.
+	 */
 	public function register(): void {
 		add_action( 'init', array( $this, 'register_alias_block' ), 20 );
 		add_filter( 'wp_insert_post_data', array( $this, 'filter_insert_post_data' ), 9, 2 );
@@ -38,12 +58,17 @@ final class JetpackMarkdownBlock {
 		add_action( 'admin_notices', array( $this, 'render_tools_notice' ) );
 	}
 
+	/**
+	 * Whether any block name is being adopted.
+	 */
 	public function is_adopting(): bool {
-		return $this->adopting !== array();
+		return array() !== $this->adopting;
 	}
 
 	/**
 	 * Tools submenu is registered only when the settings checkbox is on.
+	 *
+	 * @param bool $converter_enabled Converter enabled.
 	 */
 	public static function should_register_tools_page( bool $converter_enabled ): bool {
 		return $converter_enabled;
@@ -51,6 +76,9 @@ final class JetpackMarkdownBlock {
 
 	/**
 	 * Bulk rewrite of Jetpack blocks is refused while Jetpack Markdown is still converting content.
+	 *
+	 * @param bool $converter_enabled Converter enabled.
+	 * @param bool $jetpack_markdown_active Jetpack markdown active.
 	 */
 	public static function conversion_allowed( bool $converter_enabled, bool $jetpack_markdown_active ): bool {
 		return $converter_enabled && ! $jetpack_markdown_active;
@@ -58,11 +86,16 @@ final class JetpackMarkdownBlock {
 
 	/**
 	 * Scanner and non-Jetpack alias conversion share the same settings unlock.
+	 *
+	 * @param bool $converter_enabled Converter enabled.
 	 */
 	public static function scan_allowed( bool $converter_enabled ): bool {
 		return $converter_enabled;
 	}
 
+	/**
+	 * Register every adopted block name as a hidden Markdown block.
+	 */
 	public function register_alias_block(): void {
 		$jetpack_active = JetpackCompat::instance()->is_jetpack_markdown_active();
 		$custom         = Settings::instance()->custom_block_alias_objects();
@@ -81,6 +114,11 @@ final class JetpackMarkdownBlock {
 		$this->localize_block_script();
 	}
 
+	/**
+	 * Register one adopted block name.
+	 *
+	 * @param BlockAlias $alias Adopted block alias.
+	 */
 	private function register_one_alias( BlockAlias $alias ): bool {
 		if ( ! function_exists( 'register_block_type' ) ) {
 			return false;
@@ -121,10 +159,13 @@ final class JetpackMarkdownBlock {
 	}
 
 	/**
+	 * Attributes for an adopted block type.
+	 *
+	 * @param BlockAlias $alias Adopted block alias.
 	 * @return array<string, array{type: string, default: string}>
 	 */
 	private function alias_block_attributes( BlockAlias $alias ): array {
-		$keys = ( is_string( $alias->attribute ) && $alias->attribute !== '' )
+		$keys = ( is_string( $alias->attribute ) && '' !== $alias->attribute )
 			? array( $alias->attribute )
 			: BlockAliasRegistry::fallback_attributes();
 
@@ -139,6 +180,9 @@ final class JetpackMarkdownBlock {
 		return $attrs;
 	}
 
+	/**
+	 * Tell the editor script which block names are adopted.
+	 */
 	private function localize_block_script(): void {
 		if ( ! function_exists( 'wp_localize_script' ) ) {
 			return;
@@ -166,12 +210,16 @@ final class JetpackMarkdownBlock {
 	}
 
 	/**
-	 * @param array<string, mixed> $attributes
+	 * Render an adopted block with the Markdown parser.
+	 *
+	 * @param array  $attributes Block attributes.
+	 * @param string $content Content.
+	 * @param mixed  $block Parsed block.
 	 */
 	public function render( array $attributes, string $content, $block = null ): string {
-		$name      = ( is_object( $block ) && isset( $block->name ) ) ? (string) $block->name : '';
-		$preferred = $this->adopting[ $name ]->attribute ?? ( BlockMarkup::JETPACK === $name ? 'source' : null );
-		$source    = BlockMarkup::source_from_attrs( $attributes, $preferred );
+		$name                   = ( is_object( $block ) && isset( $block->name ) ) ? (string) $block->name : '';
+		$preferred              = $this->adopting[ $name ]->attribute ?? ( BlockMarkup::JETPACK === $name ? 'source' : null );
+		$source                 = BlockMarkup::source_from_attrs( $attributes, $preferred );
 		$attributes['markdown'] = is_string( $source ) ? $source : '';
 		return Block::instance()->render( $attributes, $content, $block );
 	}
@@ -179,12 +227,12 @@ final class JetpackMarkdownBlock {
 	/**
 	 * Soft-migrate adopted aliases → bristlecone/markdown when we own them.
 	 *
-	 * @param array<string, mixed> $data
-	 * @param array<string, mixed> $postarr
+	 * @param array $data Slashed post fields to be saved.
+	 * @param array $postarr Post fields passed to wp_insert_post().
 	 * @return array<string, mixed>
 	 */
 	public function filter_insert_post_data( array $data, array $postarr ): array {
-		if ( $this->adopting === array() ) {
+		if ( array() === $this->adopting ) {
 			return $data;
 		}
 
@@ -193,7 +241,7 @@ final class JetpackMarkdownBlock {
 		}
 
 		$content = (string) ( $data['post_content'] ?? '' );
-		if ( $content === '' ) {
+		if ( '' === $content ) {
 			return $data;
 		}
 
@@ -215,6 +263,9 @@ final class JetpackMarkdownBlock {
 		return $data;
 	}
 
+	/**
+	 * Add the converter under Tools.
+	 */
 	public function register_tools_page(): void {
 		if ( ! self::should_register_tools_page( Settings::instance()->block_converter_enabled() ) ) {
 			return;
@@ -229,6 +280,9 @@ final class JetpackMarkdownBlock {
 		);
 	}
 
+	/**
+	 * Run a converter or scanner step after checking capability and nonce.
+	 */
 	public function handle_tools_request(): void {
 		$is_convert      = isset( $_POST['bristlecone_markdown_convert'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$is_scan         = isset( $_POST['bristlecone_markdown_scan'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
@@ -303,6 +357,9 @@ final class JetpackMarkdownBlock {
 		exit;
 	}
 
+	/**
+	 * Print the result of the last converter or scanner step.
+	 */
 	public function render_tools_notice(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
@@ -337,6 +394,9 @@ final class JetpackMarkdownBlock {
 		echo '<div class="' . esc_attr( $class ) . '"><p>' . esc_html( (string) $notice['message'] ) . '</p></div>';
 	}
 
+	/**
+	 * Print the Tools page.
+	 */
 	public function render_tools_page(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
@@ -363,7 +423,7 @@ final class JetpackMarkdownBlock {
 			: array();
 		$scan_done   = is_array( $notice ) && ! empty( $notice['done'] ) && 'scan' === $kind && empty( $notice['continue'] );
 
-		$alias_labels = $this->adopting === array()
+		$alias_labels = array() === $this->adopting
 			? array()
 			: array_map( static fn( BlockAlias $alias ): string => $alias->line(), array_values( $this->adopting ) );
 
@@ -380,7 +440,7 @@ final class JetpackMarkdownBlock {
 			<?php endif; ?>
 
 			<h2><?php echo esc_html__( 'Convert known identifiers', 'bristlecone-markdown' ); ?></h2>
-			<?php if ( $alias_labels !== array() ) : ?>
+			<?php if ( array() !== $alias_labels ) : ?>
 				<p>
 					<?php echo esc_html__( 'Active aliases (hidden from the inserter):', 'bristlecone-markdown' ); ?>
 					<code><?php echo esc_html( implode( ', ', $alias_labels ) ); ?></code>
@@ -420,7 +480,7 @@ final class JetpackMarkdownBlock {
 					</p>
 					<?php submit_button( __( 'Convert compatible Markdown blocks', 'bristlecone-markdown' ) ); ?>
 				</form>
-			<?php elseif ( $allowed && ! $jetpack_ok && $this->adopting === array() ) : ?>
+			<?php elseif ( $allowed && ! $jetpack_ok && array() === $this->adopting ) : ?>
 				<p><?php echo esc_html__( 'Jetpack conversion is paused while Jetpack Markdown is active.', 'bristlecone-markdown' ); ?></p>
 			<?php elseif ( $allowed ) : ?>
 				<p><?php echo esc_html__( 'Nothing to convert.', 'bristlecone-markdown' ); ?></p>
@@ -452,8 +512,11 @@ final class JetpackMarkdownBlock {
 	}
 
 	/**
-	 * @param array{converted: int, skipped: int, errors: int, processed: int, last_id: int} $stats
-	 * @param array<string, mixed>                                                           $notice
+	 * Print the form that runs the next batch.
+	 *
+	 * @param array  $stats Progress of the run.
+	 * @param string $kind Which tool ran.
+	 * @param array  $notice Result to show.
 	 */
 	private function render_continue_form( array $stats, string $kind, array $notice ): void {
 		$action = 'bristlecone_markdown_convert';
@@ -516,10 +579,12 @@ final class JetpackMarkdownBlock {
 	}
 
 	/**
-	 * @param array<string, array<string, mixed>> $blocks
+	 * Print the scanner's matches for review.
+	 *
+	 * @param array $blocks Blocks.
 	 */
 	private function render_scan_review( array $blocks ): void {
-		if ( $blocks === array() ) {
+		if ( array() === $blocks ) {
 			echo '<p>' . esc_html__( 'Scan finished. No unregistered Markdown-named blocks were found.', 'bristlecone-markdown' ) . '</p>';
 			return;
 		}
@@ -562,7 +627,7 @@ final class JetpackMarkdownBlock {
 					(int) ( $row['posts'] ?? 0 )
 				)
 			) . '</td>';
-			echo '<td>' . esc_html( $attr_bits === array() ? '—' : implode( ', ', $attr_bits ) ) . '</td>';
+			echo '<td>' . esc_html( array() === $attr_bits ? '—' : implode( ', ', $attr_bits ) ) . '</td>';
 			echo '<td><input type="text" name="scan_attrs[' . esc_attr( (string) $name ) . ']" value="' . esc_attr( $suggested ) . '" class="regular-text" /></td>';
 			echo '</tr>';
 		}
@@ -579,7 +644,9 @@ final class JetpackMarkdownBlock {
 	}
 
 	/**
-	 * @param array{converted: int, skipped: int, errors: int, processed: int} $stats
+	 * Summarize a conversion run in one sentence.
+	 *
+	 * @param array $stats Progress of the run.
 	 */
 	private function format_result_message( array $stats ): string {
 		return sprintf(
@@ -593,14 +660,19 @@ final class JetpackMarkdownBlock {
 	}
 
 	/**
-	 * @param list<BlockAlias> $aliases
+	 * IDs of the next batch of posts that may hold matching blocks.
+	 *
+	 * @param int              $last_id Highest post ID already processed.
+	 * @param int              $limit Most IDs to return.
+	 * @param list<BlockAlias> $aliases Adopted block aliases.
+	 * @param bool             $scan_like Whether to scan for any Markdown-like block.
 	 * @return list<int>
 	 */
 	private function query_post_ids_after( int $last_id, int $limit, array $aliases, bool $scan_like = false ): array {
 		global $wpdb;
 
 		$types = Settings::instance()->enabled_post_types();
-		if ( $types === array() || ! isset( $wpdb ) ) {
+		if ( array() === $types || ! isset( $wpdb ) ) {
 			return array();
 		}
 
@@ -610,7 +682,7 @@ final class JetpackMarkdownBlock {
 			$params = array_merge( array( $last_id ), $types, array( '%<!-- wp:%', '%markdown%', $limit ) );
 		} else {
 			$likes = $this->alias_like_patterns( $aliases );
-			if ( $likes === array() ) {
+			if ( array() === $likes ) {
 				return array();
 			}
 			$like_sql = implode( ' OR ', array_fill( 0, count( $likes ), 'post_content LIKE %s' ) );
@@ -618,12 +690,13 @@ final class JetpackMarkdownBlock {
 			$params   = array_merge( array( $last_id ), $types, $likes, array( $limit ) );
 		}
 
-		$prepared = $wpdb->prepare( $sql, $params );
+		// $sql holds only placeholders and table names; every value is in $params.
+		$prepared = $wpdb->prepare( $sql, $params ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		if ( ! is_string( $prepared ) ) {
 			return array();
 		}
 
-		$ids = $wpdb->get_col( $prepared );
+		$ids = $wpdb->get_col( $prepared ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery -- Prepared above; batch scan, not cacheable.
 		if ( ! is_array( $ids ) ) {
 			return array();
 		}
@@ -632,35 +705,40 @@ final class JetpackMarkdownBlock {
 	}
 
 	/**
-	 * @param list<BlockAlias> $aliases
+	 * How many posts hold matching blocks.
+	 *
+	 * @param list<BlockAlias> $aliases Adopted block aliases.
 	 */
 	private function count_affected_posts( array $aliases ): int {
 		global $wpdb;
 
 		$types = Settings::instance()->enabled_post_types();
-		if ( $types === array() || ! isset( $wpdb ) || $aliases === array() ) {
+		if ( array() === $types || ! isset( $wpdb ) || array() === $aliases ) {
 			return 0;
 		}
 
 		$type_placeholders = implode( ',', array_fill( 0, count( $types ), '%s' ) );
 		$likes             = $this->alias_like_patterns( $aliases );
-		if ( $likes === array() ) {
+		if ( array() === $likes ) {
 			return 0;
 		}
 
 		$like_sql = implode( ' OR ', array_fill( 0, count( $likes ), 'post_content LIKE %s' ) );
 		$sql      = "SELECT COUNT(ID) FROM {$wpdb->posts} WHERE post_type IN ($type_placeholders) AND post_status NOT IN ('trash','auto-draft','inherit') AND ($like_sql)";
 		$params   = array_merge( $types, $likes );
-		$prepared = $wpdb->prepare( $sql, $params );
+		// $sql holds only placeholders and table names; every value is in $params.
+		$prepared = $wpdb->prepare( $sql, $params ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		if ( ! is_string( $prepared ) ) {
 			return 0;
 		}
 
-		return (int) $wpdb->get_var( $prepared );
+		return (int) $wpdb->get_var( $prepared ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery -- Prepared above; one count before a run.
 	}
 
 	/**
-	 * @param list<BlockAlias> $aliases
+	 * SQL LIKE patterns for the block comments of each alias.
+	 *
+	 * @param list<BlockAlias> $aliases Adopted block aliases.
 	 * @return list<string>
 	 */
 	private function alias_like_patterns( array $aliases ): array {
@@ -679,11 +757,14 @@ final class JetpackMarkdownBlock {
 	}
 
 	/**
-	 * @param list<BlockAlias> $aliases
+	 * Rewrite one post's matching blocks as Markdown blocks.
+	 *
+	 * @param \WP_Post         $post Post object.
+	 * @param list<BlockAlias> $aliases Adopted block aliases.
 	 */
 	private function convert_post( \WP_Post $post, array $aliases ): string {
 		$result = $this->rewrite_content( (string) $post->post_content, (int) $post->ID, $aliases );
-		if ( $result['converted'] === 0 ) {
+		if ( 0 === $result['converted'] ) {
 			return $result['errors'] > 0 ? 'error' : 'skipped';
 		}
 
@@ -705,7 +786,11 @@ final class JetpackMarkdownBlock {
 	}
 
 	/**
-	 * @param list<BlockAlias> $aliases
+	 * Rewrite matching blocks in post content.
+	 *
+	 * @param string           $content Content.
+	 * @param int              $post_id Post ID.
+	 * @param list<BlockAlias> $aliases Adopted block aliases.
 	 * @return array{content: string, converted: int, errors: int}
 	 */
 	private function rewrite_content( string $content, int $post_id, array $aliases ): array {
@@ -723,10 +808,18 @@ final class JetpackMarkdownBlock {
 		);
 	}
 
+	/**
+	 * Whether Jetpack already registers its Markdown block.
+	 */
 	private function jetpack_block_already_registered(): bool {
 		return $this->block_already_registered( BlockMarkup::JETPACK );
 	}
 
+	/**
+	 * Whether another plugin already registers a block name.
+	 *
+	 * @param string $name Block name.
+	 */
 	private function block_already_registered( string $name ): bool {
 		if ( ! class_exists( '\WP_Block_Type_Registry' ) ) {
 			return false;
@@ -736,6 +829,8 @@ final class JetpackMarkdownBlock {
 	}
 
 	/**
+	 * Every registered block name.
+	 *
 	 * @return list<string>
 	 */
 	private function registered_block_names(): array {
@@ -747,6 +842,8 @@ final class JetpackMarkdownBlock {
 	}
 
 	/**
+	 * Adopted aliases, without Jetpack's while its module is active.
+	 *
 	 * @return list<BlockAlias>
 	 */
 	private function adopting_without_jetpack(): array {
@@ -761,7 +858,10 @@ final class JetpackMarkdownBlock {
 	}
 
 	/**
-	 * @param list<BlockAlias> $aliases
+	 * Whether content holds a block comment for any alias.
+	 *
+	 * @param string           $content Content.
+	 * @param list<BlockAlias> $aliases Adopted block aliases.
 	 */
 	private function content_mentions_aliases( string $content, array $aliases ): bool {
 		foreach ( $aliases as $alias ) {
@@ -774,14 +874,18 @@ final class JetpackMarkdownBlock {
 	}
 
 	/**
-	 * @param list<BlockAlias> $aliases
+	 * Convert one batch of posts and store the progress.
+	 *
+	 * @param list<BlockAlias> $aliases Adopted block aliases.
+	 * @param string           $kind Which tool ran.
+	 * @param array            $extra_notice Extra notice.
 	 */
 	private function run_convert_batch( array $aliases, string $kind, array $extra_notice = array() ): void {
 		if ( function_exists( 'set_time_limit' ) ) {
 			set_time_limit( 60 );
 		}
 
-		$stats = array(
+		$stats   = array(
 			'converted' => isset( $_POST['converted'] ) ? max( 0, (int) $_POST['converted'] ) : 0, // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			'skipped'   => isset( $_POST['skipped'] ) ? max( 0, (int) $_POST['skipped'] ) : 0, // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			'errors'    => isset( $_POST['errors'] ) ? max( 0, (int) $_POST['errors'] ) : 0, // phpcs:ignore WordPress.Security.NonceVerification.Missing
@@ -790,7 +894,7 @@ final class JetpackMarkdownBlock {
 		$last_id = isset( $_POST['last_id'] ) ? max( 0, (int) $_POST['last_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 
 		$ids = $this->query_post_ids_after( $last_id, self::BATCH_SIZE, $aliases );
-		if ( $ids === array() ) {
+		if ( array() === $ids ) {
 			$this->store_notice(
 				array_merge(
 					$extra_notice,
@@ -849,6 +953,9 @@ final class JetpackMarkdownBlock {
 		);
 	}
 
+	/**
+	 * Scan one batch of posts for unregistered Markdown-like blocks.
+	 */
 	private function run_scan_batch(): void {
 		if ( function_exists( 'set_time_limit' ) ) {
 			set_time_limit( 60 );
@@ -858,11 +965,11 @@ final class JetpackMarkdownBlock {
 		$last_id   = isset( $_POST['last_id'] ) ? max( 0, (int) $_POST['last_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$blocks    = array();
 
+		// Nonces in this class are verified by check_admin_referer() in the action handler.
 		if ( isset( $_POST['scan_payload'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
-			$decoded = json_decode( wp_unslash( (string) $_POST['scan_payload'] ), true ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
-			if ( is_array( $decoded ) ) {
-				$blocks = $decoded;
-			}
+			// Each name, key, and count is validated by sanitize_summaries().
+			$payload = wp_unslash( $_POST['scan_payload'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$blocks  = MarkdownBlockScanner::sanitize_summaries( json_decode( is_string( $payload ) ? $payload : '', true ) );
 		}
 
 		$exclude = array_merge(
@@ -873,7 +980,7 @@ final class JetpackMarkdownBlock {
 		);
 
 		$ids = $this->query_post_ids_after( $last_id, self::BATCH_SIZE, array(), true );
-		if ( $ids === array() ) {
+		if ( array() === $ids ) {
 			ksort( $blocks );
 			$this->store_notice(
 				array(
@@ -921,9 +1028,12 @@ final class JetpackMarkdownBlock {
 		);
 	}
 
+	/**
+	 * Convert the blocks the administrator picked from a scan.
+	 */
 	private function run_scan_convert_batch(): void {
-		$confirmed = isset( $_POST['bristlecone_markdown_confirm'] )
-			? sanitize_text_field( wp_unslash( $_POST['bristlecone_markdown_confirm'] ) )
+		$confirmed = isset( $_POST['bristlecone_markdown_confirm'] ) // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in the action handler.
+			? sanitize_text_field( wp_unslash( $_POST['bristlecone_markdown_confirm'] ) ) // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			: '';
 		if ( '1' !== $confirmed ) {
 			$this->store_notice(
@@ -937,7 +1047,7 @@ final class JetpackMarkdownBlock {
 		}
 
 		$selected = $this->selected_scan_aliases();
-		if ( $selected === array() ) {
+		if ( array() === $selected ) {
 			$this->store_notice(
 				array(
 					'status'  => 'error',
@@ -948,8 +1058,8 @@ final class JetpackMarkdownBlock {
 			return;
 		}
 
-		$add_to_list = isset( $_POST['bristlecone_markdown_add_to_list'] )
-			&& '1' === sanitize_text_field( wp_unslash( $_POST['bristlecone_markdown_add_to_list'] ) );
+		$add_to_list = isset( $_POST['bristlecone_markdown_add_to_list'] ) // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in the action handler.
+			&& '1' === sanitize_text_field( wp_unslash( $_POST['bristlecone_markdown_add_to_list'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$already     = isset( $_POST['processed'] ) && (int) $_POST['processed'] > 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 
 		if ( $add_to_list && ! $already ) {
@@ -973,11 +1083,14 @@ final class JetpackMarkdownBlock {
 	}
 
 	/**
+	 * The block names and attributes picked on the scan review form.
+	 *
 	 * @return list<BlockAlias>
 	 */
 	private function selected_scan_aliases(): array {
-		$raw_names = isset( $_POST['scan_names'] ) && is_array( $_POST['scan_names'] ) ? $_POST['scan_names'] : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing
-		$raw_attrs = isset( $_POST['scan_attrs'] ) && is_array( $_POST['scan_attrs'] ) ? $_POST['scan_attrs'] : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		// Each entry is unslashed, sanitized, and validated in the loop below.
+		$raw_names = isset( $_POST['scan_names'] ) && is_array( $_POST['scan_names'] ) ? $_POST['scan_names'] : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$raw_attrs = isset( $_POST['scan_attrs'] ) && is_array( $_POST['scan_attrs'] ) ? $_POST['scan_attrs'] : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 
 		$aliases = array();
 		$seen    = array();
@@ -1006,12 +1119,17 @@ final class JetpackMarkdownBlock {
 	}
 
 	/**
-	 * @param array<string, mixed> $notice
+	 * Keep a converter result for the next page load.
+	 *
+	 * @param array $notice Result to show.
 	 */
 	private function store_notice( array $notice ): void {
 		set_transient( $this->notice_transient_key(), $notice, 10 * MINUTE_IN_SECONDS );
 	}
 
+	/**
+	 * Transient key for the current user's converter result.
+	 */
 	private function notice_transient_key(): string {
 		$user = function_exists( 'get_current_user_id' ) ? get_current_user_id() : 0;
 		return self::NOTICE_KEY . '_' . $user;

@@ -1,8 +1,8 @@
-# Bristlecone Markdown — plugin homepage brief
+# Bristlecone Markdown — Plugin Homepage Brief
 
 Use this document to generate the public plugin page. It is the source of truth for copy, features, and standards claims. Do not invent features, partnerships, or compatibility that are not listed here.
 
-## For the implementing agent
+## Page Facts
 
 | Item | Value |
 | --- | --- |
@@ -12,17 +12,17 @@ Use this document to generate the public plugin page. It is the source of truth 
 | **Product name** | Bristlecone Markdown |
 | **Slug** | `bristlecone-markdown` |
 | **Vendor** | Bristlecone IT Services |
-| **Version described** | 1.6.0 |
+| **Version described** | 1.6.1 |
 | **License** | GPL-2.0-or-later (GNU GPL v2 or later) |
 | **Price** | Fully free. No paid tier, no phone-home, no account. |
-| **WordPress.org listing** | In submission. Do not claim it is listed until it is. A “Download” control may say it will be available on WordPress.org, with GitHub as the current source. |
-| **Source / issues** | `https://github.com/Zyniker13/bits-wp-markdown` |
+| **WordPress.org listing** | Listed at `https://wordpress.org/plugins/bristlecone-markdown/`. Link the “Download” control there, with GitHub as the source. |
+| **Source / issues** | `https://github.com/BITS-Freeware/bits-wp-markdown` |
 
 ### Tone
 
 Professional, precise, and short. Company site for Bristlecone IT Services — not a SaaS landing page. Prefer statements of behavior over slogans. Use “Bristlecone Markdown” on first reference in a section; “the plugin” is fine after that.
 
-### Must not claim
+### Must Not Claim
 
 - Official affiliation, partnership, or endorsement by Automattic, Jetpack, iA, or iA Writer.
 - That the plugin *is* Jetpack, or that it replaces Jetpack as a whole. It replaces **Jetpack Markdown only**.
@@ -35,7 +35,7 @@ Professional, precise, and short. Company site for Bristlecone IT Services — n
 - “100% identical to the CommonMark dingus” for the *production* parser. Production enables extras and HTML restrictions (see Standards). The test suite includes the full CommonMark 0.31.2 spec against a core-only converter, plus a production ledger for expected deviations.
 - The directory tag `jetpack` on WordPress.org.
 
-### Suggested page structure
+### Suggested Page Structure
 
 1. Title + one-sentence pitch
 2. Requirements
@@ -55,13 +55,13 @@ Visuals are optional. If you generate screenshots, they must match real UI: Bris
 
 ---
 
-## Page copy (adapt into HTML)
+## Page Copy (Adapt into HTML)
 
 ### Title
 
 Bristlecone Markdown
 
-### One-sentence pitch
+### One-Sentence Pitch
 
 Write WordPress posts, pages, comments, and iA Writer drafts in Markdown — without Jetpack — with syntax aligned to zFolio.
 
@@ -75,7 +75,7 @@ It is a self-contained replacement for **Jetpack’s Markdown module only**, not
 
 | Requirement | Version |
 | --- | --- |
-| WordPress | 6.4 or later (tested up to 7.1) |
+| WordPress | 6.4 or later (tested up to 7.2) |
 | PHP | 8.3 or later |
 | Block editor | Gutenberg Markdown block (`bristlecone/markdown`) |
 | Classic Editor / REST / iA Writer | Whole-document Markdown for selected post types |
@@ -85,7 +85,7 @@ It is a self-contained replacement for **Jetpack’s Markdown module only**, not
 
 ## Functionality
 
-### Writing surfaces
+### Writing Surfaces
 
 **Markdown block (block editor).** Insert a Markdown block, edit source, and preview with the same PHP parser used on publish (`POST /bristlecone-markdown/v1/preview`). Empty unselected blocks show a typography-first placeholder; selected source is a borderless monospace field; unselected blocks with content show the server preview. In the source field, Return continues a list: bullets repeat, numbered items count up and renumber the items below, and task items start unchecked; Return on an empty item removes its marker and leaves a blank line to end the list. Shift+Return adds a plain line break. Saved block markup includes HTML so the content still renders if the plugin is deactivated. An optional setting (off by default) starts new block-editor posts with that block and prefers it as Gutenberg’s default block instead of a paragraph.
 
@@ -95,7 +95,7 @@ It is a self-contained replacement for **Jetpack’s Markdown module only**, not
 
 **Mixed sites.** Gutenberg posts that already contain blocks should use the Markdown block. A post that is already a block document is not run through whole-document conversion (except extracting source from a lone Markdown block). Classic / REST / iA Writer documents are converted as a whole.
 
-### Storage (Jetpack-compatible)
+### Storage (Jetpack-Compatible)
 
 For document-mode posts:
 
@@ -110,7 +110,7 @@ If you deactivate Bristlecone Markdown, published HTML remains. You cannot edit 
 
 ### Settings (Bristlecone → Markdown)
 
-Settings are under the shared **Bristlecone** admin menu (submenu label **Markdown**), not Settings. If [Bristlecone Admin Styles](https://github.com/Zyniker13/bits-wp-admin-styles) is active, both plugins use one parent. Standing alone, this plugin creates that parent. Bookmarks to `options-general.php?page=bristlecone-markdown` redirect to `admin.php?page=bristlecone-markdown`.
+Settings are under the shared **Bristlecone** admin menu (submenu label **Markdown**), not Settings. If [Bristlecone Admin Styles](https://wordpress.org/plugins/bristlecone-admin-styles/) is active, both plugins use one parent. Standing alone, this plugin creates that parent. Bookmarks to `options-general.php?page=bristlecone-markdown` redirect to `admin.php?page=bristlecone-markdown`.
 
 - **Post types** — which types get whole-document Markdown (Classic, REST, iA Writer). The Markdown block is always available in the block editor.
 - **Block editor** — optional, **off by default**. “Default to Markdown for new posts and pages”: new posts of the enabled types that use the block editor start with an empty Markdown block, and inserting a new block prefers Markdown instead of a paragraph. Existing content, the Classic Editor, and whole-document Markdown are unchanged. Safe to enable while Jetpack Markdown is still active (Bristlecone still skips conversion in that case).
@@ -132,7 +132,7 @@ In iA Writer, publish to WordPress over the REST API as Markdown. Bristlecone Ma
 
 Gutenberg’s editor is detected separately so the block editor still receives a Markdown block wrapper instead of a raw Markdown string.
 
-### Jetpack Markdown coexistence
+### Jetpack Markdown Coexistence
 
 If Jetpack’s Markdown module is still active, Bristlecone Markdown **does not** convert posts or comments, so content is not processed twice. An admin notice offers a one-click control to disable that Jetpack module. After it is off, existing Jetpack Markdown documents (`_wpcom_is_markdown` or `_wpcom_markdown`, plus `post_content_filtered`) are adopted.
 
@@ -146,11 +146,11 @@ The same Tools page can scan enabled post types for **unregistered** Gutenberg b
 
 If another Markdown plugin is active, an admin notice warns about double-processing. Bristlecone Markdown does not replace those plugins.
 
-### Footnotes and archives
+### Footnotes and Archives
 
 Footnote IDs are namespaced with the post ID (`bristlecone-markdown-fn-{id}-…`) so archive pages and WordPress’s core Footnotes block are less likely to clash. New posts are converted again after insert so those IDs are not left as a placeholder. `wpautop` is disabled for document-mode Markdown posts because it can scramble footnote markup. Footnote lists still render on archives for each post that contains them. Themes that restyle `sup` may need a small CSS tweak.
 
-### Privacy and assets
+### Privacy and Assets
 
 - No tracking, no remote Markdown API, no “phone home.”
 - KaTeX **0.19.1** (JS, CSS, fonts) is bundled.
@@ -163,11 +163,11 @@ Footnote IDs are namespaced with the post ID (`bristlecone-markdown-fn-{id}-…`
 
 The production parser is **CommonMark** plus the extras below. One parser is used for the Markdown block preview, Classic/REST/iA Writer documents, and comments.
 
-### CommonMark (core)
+### CommonMark (Core)
 
 Headings, paragraphs, emphasis, strong, lists, links, images, block quotes, fenced and indented code, thematic breaks, HTML (restricted — see Standards).
 
-### Also converted
+### Also Converted
 
 | Feature | Syntax / notes |
 | --- | --- |
@@ -192,7 +192,7 @@ Headings, paragraphs, emphasis, strong, lists, links, images, block quotes, fenc
 
 Fenced code may be highlighted on the server when the setting is on.
 
-### Intentionally not converted
+### Intentionally Not Converted
 
 | iA Writer / Markdown feature | What happens |
 | --- | --- |
@@ -215,7 +215,7 @@ State these on the page. Link the official documents. Do not imply certification
 
 CommonMark is the baseline. Extras are additive, not a different Markdown language.
 
-### GitHub Flavored Markdown (selected)
+### GitHub Flavored Markdown (Selected)
 
 Not full GFM. These GFM (or GFM-like) pieces are enabled via league/commonmark:
 
@@ -227,7 +227,7 @@ Not full GFM. These GFM (or GFM-like) pieces are enabled via league/commonmark:
 
 Reference: [GitHub Flavored Markdown spec](https://github.github.com/gfm/).
 
-### iA Writer Markdown syntax
+### iA Writer Markdown Syntax
 
 Target: **syntax parity with iA Writer’s Markdown**, not feature parity with the iA Writer app.
 
@@ -235,31 +235,39 @@ Documented extras we align with include highlight (`== ==`), footnotes (named an
 
 iA Writer’s own syntax notes: [iA Writer](https://ia.net/writer) (Markdown / syntax help in the app and on ia.net). This plugin is not an iA product.
 
-### MultiMarkdown (citations only)
+### MultiMarkdown (Citations Only)
 
 Bibliography/citation markers follow MultiMarkdown convention (`[locator][#Key]` / `[#Key]:`), not the full MultiMarkdown feature set.
 
 ### YAML
 
-Front matter is parsed as YAML (Symfony YAML 8.1). Invalid YAML is left in the document rather than aborting the save. Mapped WordPress fields are listed under iA Writer Publish above.
+Front matter is parsed as YAML (Symfony YAML 7.4). Invalid YAML is left in the document rather than aborting the save. Mapped WordPress fields are listed under iA Writer Publish above.
 
 ### TeX / KaTeX
 
-Math is rendered with [KaTeX](https://katex.org/) **0.16.22** (bundled CSS, JS, and fonts). Delimiters are Markdown `$` / `$$`, not WordPress shortcodes. Loaded only when math is present and the setting is on.
+Math is rendered with [KaTeX](https://katex.org/) **0.19.1** (bundled CSS, JS, and fonts). Delimiters are Markdown `$` / `$$`, not WordPress shortcodes. Loaded only when math is present and the setting is on.
 
-### Syntax highlighting
+### Syntax Highlighting
 
 Fenced code highlighting uses [highlight.php](https://github.com/scrivo/highlight.php) (PHP port of highlight.js 9.x) on the server. No highlight.js runtime is added. CSS class names follow the `hljs` convention.
 
-### HTML safety
+### HTML Safety
 
 - league/commonmark **DisallowedRawHtml** for a denylist of dangerous tags (`script`, `iframe`, `form`, and others).
 - `allow_unsafe_links` is off (no `javascript:` URLs).
-- WordPress **KSES** on post HTML (Markdown-oriented allowlist) and a stricter allowlist for comments.
+- WordPress **KSES** on post HTML (Markdown-oriented allowlist) and a stricter allowlist for comments: WordPress’s comment tags plus the tags Markdown produces, with no ids, classes, or roles except the ones footnotes need.
+
+What whole-document Markdown does to a post, stated plainly on the page:
+
+- Every Classic Editor, REST API, and iA Writer save of an enabled post type is converted, whether or not the author wrote Markdown. Turning a post type off under Bristlecone → Markdown keeps its posts as HTML.
+- Registered shortcodes (galleries, captions, embeds, forms) are kept exactly as written. A shortcode shown in code is displayed, not run.
+- A web address alone in its own paragraph stays plain, so WordPress embeds or links it.
+- `<video>`, `<details>`, and `<!--more-->` pass through. `script`, `style`, `iframe`, `form`, `input`, `button`, `select`, `option`, `object`, `embed`, `link`, `meta`, `base`, `title`, `textarea`, `xmp`, `noembed`, `noframes`, and `plaintext` are shown as text for every user, administrators included.
+- Headings get ids; one that would match a theme anchor such as `comments` or `respond` gets a number added (`comments-1`).
 
 This is defense in depth, not a claim of a formal security certification.
 
-### WordPress platform
+### WordPress Platform
 
 | Interface | Role |
 | --- | --- |
@@ -270,9 +278,9 @@ This is defense in depth, not a claim of a formal security certification.
 | `post_content` / `post_content_filtered` | Same split Jetpack Markdown used |
 | `wpautop` | Disabled for document-mode Markdown posts and Markdown comments so footnote and block HTML stay intact |
 
-Requires WordPress **6.4+**, PHP **8.3+**. Tested up to WordPress **7.1**.
+Requires WordPress **6.4+**, PHP **8.3+**. Tested up to WordPress **7.2**.
 
-### Licensing of the plugin and bundled libraries
+### Licensing of the Plugin and Bundled Libraries
 
 | Component | License (as bundled / depended) |
 | --- | --- |
@@ -285,7 +293,7 @@ The distributed plugin is GPL-2.0-or-later as a WordPress plugin. Third-party no
 
 ---
 
-## FAQ (for the page)
+## FAQ (For the Page)
 
 **Will posts break if I deactivate the plugin?**  
 Published HTML stays in `post_content`. The site still displays. You cannot edit those posts as Markdown until Bristlecone Markdown is active again.
@@ -309,15 +317,16 @@ No.
 New previews and new saves omit the permalink `#` glyph. HTML already stored in the post is not rewritten until you save again (or reconvert from Markdown source).
 
 **Where do I get it?**  
-WordPress.org (once listed) and [GitHub](https://github.com/Zyniker13/bits-wp-markdown).
+[WordPress.org](https://wordpress.org/plugins/bristlecone-markdown/) and [GitHub](https://github.com/BITS-Freeware/bits-wp-markdown).
 
 ---
 
-## Links to put on the page
+## Links to Put on the Page
 
 - Plugin homepage (this page): https://bristleconeit.com/bristlecone-markdown
 - Company: https://bristleconeit.com
-- GitHub: https://github.com/Zyniker13/bits-wp-markdown
+- WordPress.org: https://wordpress.org/plugins/bristlecone-markdown/
+- GitHub: https://github.com/BITS-Freeware/bits-wp-markdown
 - CommonMark 0.31.2: https://spec.commonmark.org/0.31.2/
 - league/commonmark: https://commonmark.thephpleague.com/
 - iA Writer: https://ia.net/writer
@@ -327,7 +336,7 @@ WordPress.org (once listed) and [GitHub](https://github.com/Zyniker13/bits-wp-ma
 
 ---
 
-## Meta (for `<title>` / description)
+## Meta (For `<title>` / Description)
 
 - **Title:** Bristlecone Markdown — WordPress Markdown without Jetpack | Bristlecone IT Services
 - **Meta description:** Free WordPress plugin for Markdown in the block editor, Classic Editor, comments, and iA Writer. CommonMark 0.31.2 plus iA Writer-aligned extras. GPL-2.0-or-later.

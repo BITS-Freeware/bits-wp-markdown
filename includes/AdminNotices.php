@@ -1,4 +1,9 @@
 <?php
+/**
+ * Warn when another Markdown plugin is active.
+ *
+ * @package BristleconeMarkdown
+ */
 
 declare(strict_types=1);
 
@@ -9,6 +14,11 @@ namespace Bristlecone\Markdown;
  */
 final class AdminNotices {
 
+	/**
+	 * Shared instance.
+	 *
+	 * @var self|null
+	 */
 	private static ?self $instance = null;
 
 	private const KNOWN = array(
@@ -22,21 +32,30 @@ final class AdminNotices {
 		'easy-markdown/easy-markdown.php',
 	);
 
+	/**
+	 * Shared instance.
+	 */
 	public static function instance(): self {
 		return self::$instance ??= new self();
 	}
 
+	/**
+	 * Hook the conflict notice into the admin.
+	 */
 	public function register(): void {
 		add_action( 'admin_notices', array( $this, 'conflict_notice' ) );
 	}
 
+	/**
+	 * Warn when another Markdown plugin is active, which would convert content twice.
+	 */
 	public function conflict_notice(): void {
 		if ( ! current_user_can( 'activate_plugins' ) || ! Plugin::is_plugin_admin_screen() ) {
 			return;
 		}
 
 		$conflicts = $this->active_conflicts();
-		if ( $conflicts === array() ) {
+		if ( array() === $conflicts ) {
 			return;
 		}
 
@@ -47,6 +66,8 @@ final class AdminNotices {
 	}
 
 	/**
+	 * Names of active plugins that also convert Markdown.
+	 *
 	 * @return list<string>
 	 */
 	private function active_conflicts(): array {

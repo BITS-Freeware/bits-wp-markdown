@@ -1,4 +1,9 @@
 <?php
+/**
+ * WriterCommentRenderer.
+ *
+ * @package BristleconeMarkdown
+ */
 
 declare(strict_types=1);
 
@@ -8,9 +13,18 @@ use League\CommonMark\Node\Node;
 use League\CommonMark\Renderer\ChildNodeRendererInterface;
 use League\CommonMark\Renderer\NodeRendererInterface;
 
+/**
+ * Renders unpublished comments as nothing.
+ */
 final class WriterCommentRenderer implements NodeRendererInterface {
 
-	public function render( Node $node, ChildNodeRendererInterface $childRenderer ): string {
+	/**
+	 * Render nothing: unpublished comments stay out of the page.
+	 *
+	 * @param Node                       $node Node to render.
+	 * @param ChildNodeRendererInterface $child_renderer Renders child nodes.
+	 */
+	public function render( Node $node, ChildNodeRendererInterface $child_renderer ): string {
 		return '';
 	}
 }

@@ -1,0 +1,32 @@
+name: WordPress.org Listing
+
+on:
+  schedule:
+    - cron: '41 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Listing Matches main
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Fails when WordPress.org serves a different version than the plugin header
+      # on main, so a release that never reached SVN is noticed within a week.
+      - name: Compare versions
+        run: |
+          repo_version="$(sed -n 's/^ \* Version:[[:space:]]*//p' bristlecone-markdown.php | tr -d '\r')"
+          listed_version="$(curl -fsSL 'https://api.wordpress.org/plugins/info/1.2/?action=plugin_information&request%5Bslug%5D=bristlecone-markdown&request%5Bfields%5D%5Bsections%5D=0' | python3 -c 'import json, sys; print(json.load(sys.stdin)["version"])')"
+          echo "main: ${repo_version}"
+          echo "WordPress.org: ${listed_version}"
+          if [ "${repo_version}" != "${listed_version}" ]; then
+            echo "::error::WordPress.org serves ${listed_version}, but main is at ${repo_version}. Publish the release to SVN (see README, Release Procedure)."
+            exit 1
+          fi

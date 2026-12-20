@@ -1,4 +1,9 @@
 <?php
+/**
+ * Read-only scan of Gutenberg markup for unregistered *markdown* block names.
+ *
+ * @package BristleconeMarkdown
+ */
 
 declare(strict_types=1);
 
@@ -12,6 +17,8 @@ namespace Bristlecone\Markdown;
 final class MarkdownBlockScanner {
 
 	/**
+	 * Block names the scanner never reports.
+	 *
 	 * @return list<string>
 	 */
 	public static function exclude_defaults(): array {
@@ -21,16 +28,28 @@ final class MarkdownBlockScanner {
 		);
 	}
 
+	/**
+	 * Whether a block name contains "markdown".
+	 *
+	 * @param string $name Block name.
+	 */
 	public static function name_looks_like_markdown( string $name ): bool {
 		return (bool) preg_match( '/markdown/i', $name );
 	}
 
+	/**
+	 * Whether a block name only looks like a Markdown block, such as a comment block.
+	 *
+	 * @param string $name Block name.
+	 */
 	public static function is_false_friend( string $name ): bool {
 		return (bool) preg_match( '/markdown[-_]?comment/i', $name );
 	}
 
 	/**
-	 * @param array<string, int> $attribute_counts
+	 * The attribute most likely to hold the Markdown source.
+	 *
+	 * @param array $attribute_counts How often each attribute appears.
 	 */
 	public static function suggested_attribute( array $attribute_counts ): string {
 		foreach ( BlockAliasRegistry::fallback_attributes() as $key ) {
@@ -39,7 +58,7 @@ final class MarkdownBlockScanner {
 			}
 		}
 
-		if ( $attribute_counts === array() ) {
+		if ( array() === $attribute_counts ) {
 			return '';
 		}
 
@@ -50,7 +69,10 @@ final class MarkdownBlockScanner {
 	}
 
 	/**
-	 * @param list<string> $exclude_names
+	 * Count Markdown-like blocks and their attributes in post content.
+	 *
+	 * @param string       $content Content.
+	 * @param list<string> $exclude_names Block names to skip.
 	 * @return array<string, array{count: int, posts: int, attributes: array<string, int>, false_friend: bool, suggested_attribute: string}>
 	 */
 	public static function summarize( string $content, array $exclude_names = array() ): array {
@@ -81,7 +103,7 @@ final class MarkdownBlockScanner {
 
 			++$out[ $name ]['count'];
 			foreach ( $block['attrs'] as $key => $value ) {
-				if ( ! is_string( $key ) || $key === '' ) {
+				if ( ! is_string( $key ) || '' === $key ) {
 					continue;
 				}
 				$out[ $name ]['attributes'][ $key ] = ( $out[ $name ]['attributes'][ $key ] ?? 0 ) + 1;
@@ -98,8 +120,9 @@ final class MarkdownBlockScanner {
 	/**
 	 * Merge two summarize() maps (used when scanning posts in batches).
 	 *
-	 * @param array<string, array{count: int, posts: int, attributes: array<string, int>, false_friend: bool, suggested_attribute: string}> $into
-	 * @param array<string, array{count: int, posts: int, attributes: array<string, int>, false_friend: bool, suggested_attribute: string}> $add
+	 * @param array $into Summaries so far.
+	 * @param array $add Summaries to add.
+	 * @param bool  $counts_as_post Whether the added summaries come from one more post.
 	 * @return array<string, array{count: int, posts: int, attributes: array<string, int>, false_friend: bool, suggested_attribute: string}>
 	 */
 	public static function merge_summaries( array $into, array $add, bool $counts_as_post = true ): array {
@@ -126,5 +149,47 @@ final class MarkdownBlockScanner {
 		}
 
 		return $into;
+	}
+
+	/**
+	 * Rebuild scan results that came back from the browser between batches.
+	 *
+	 * Only valid block names and attribute keys are kept, and every count is an
+	 * integer, so a tampered form cannot carry markup or other data into the
+	 * results page.
+	 *
+	 * @param mixed $decoded Decoded JSON from the scan form.
+	 * @return array<string, array{count: int, posts: int, attributes: array<string, int>, false_friend: bool, suggested_attribute: string}>
+	 */
+	public static function sanitize_summaries( $decoded ): array {
+		if ( ! is_array( $decoded ) ) {
+			return array();
+		}
+
+		$out = array();
+		foreach ( $decoded as $raw_name => $row ) {
+			$name = BlockAliasRegistry::sanitize_block_name( (string) $raw_name );
+			if ( null === $name || ! is_array( $row ) ) {
+				continue;
+			}
+
+			$attributes = array();
+			foreach ( is_array( $row['attributes'] ?? null ) ? $row['attributes'] : array() as $raw_key => $count ) {
+				$key = BlockAliasRegistry::sanitize_attribute_key( (string) $raw_key );
+				if ( null !== $key ) {
+					$attributes[ $key ] = max( 0, (int) $count );
+				}
+			}
+
+			$out[ $name ] = array(
+				'count'               => max( 0, (int) ( $row['count'] ?? 0 ) ),
+				'posts'               => max( 0, (int) ( $row['posts'] ?? 0 ) ),
+				'attributes'          => $attributes,
+				'false_friend'        => self::is_false_friend( $name ),
+				'suggested_attribute' => self::suggested_attribute( $attributes ),
+			);
+		}
+
+		return $out;
 	}
 }

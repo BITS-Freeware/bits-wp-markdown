@@ -1,4 +1,9 @@
 <?php
+/**
+ * Inline math in the iA Writer style: $tex$ with no interior edge spaces.
+ *
+ * @package BristleconeMarkdown
+ */
 
 declare(strict_types=1);
 
@@ -9,29 +14,40 @@ use League\CommonMark\Parser\Inline\InlineParserMatch;
 use League\CommonMark\Parser\InlineParserContext;
 
 /**
- * iA Writer inline math: $tex$ with no interior edge spaces.
+ * Inline math in the iA Writer style: $tex$ with no interior edge spaces.
+ *
+ * As in Pandoc, the closing `$` must not be followed by a digit, so prices
+ * such as `$5-$10` and `$5/$10` stay text.
  */
 final class MathInlineParser implements InlineParserInterface {
 
+	/**
+	 * Match a dollar sign.
+	 */
 	public function getMatchDefinition(): InlineParserMatch {
 		return InlineParserMatch::string( '$' )->caseSensitive();
 	}
 
-	public function parse( InlineParserContext $inlineContext ): bool {
-		$cursor = $inlineContext->getCursor();
+	/**
+	 * Parse `$tex$` as inline math, leaving prices as text.
+	 *
+	 * @param InlineParserContext $inline_context Inline parsing state.
+	 */
+	public function parse( InlineParserContext $inline_context ): bool {
+		$cursor = $inline_context->getCursor();
 
 		if ( $cursor->peek() === '$' ) {
 			return false;
 		}
 
 		$previous = $cursor->peek( -1 );
-		if ( $previous !== null && preg_match( '/[\p{L}\p{N}]/u', $previous ) ) {
+		if ( null !== $previous && preg_match( '/[\p{L}\p{N}]/u', $previous ) ) {
 			return false;
 		}
 
 		$state   = $cursor->saveState();
-		$matched = $cursor->match( '/^\$([^$\s](?:[^$\n]*[^$\s])?)\$/' );
-		if ( $matched === null ) {
+		$matched = $cursor->match( '/^\$([^$\s](?:[^$\n]*[^$\s])?)\$(?!\d)/' );
+		if ( null === $matched ) {
 			return false;
 		}
 
@@ -41,7 +57,7 @@ final class MathInlineParser implements InlineParserInterface {
 			return false;
 		}
 
-		$inlineContext->getContainer()->appendChild( new MathInline( $tex ) );
+		$inline_context->getContainer()->appendChild( new MathInline( $tex ) );
 
 		return true;
 	}

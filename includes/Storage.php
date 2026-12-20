@@ -1,4 +1,9 @@
 <?php
+/**
+ * Jetpack-compatible Markdown storage: HTML in post_content, source in post_content_filtered.
+ *
+ * @package BristleconeMarkdown
+ */
 
 declare(strict_types=1);
 
@@ -16,23 +21,49 @@ final class Storage {
 	public const META_FRONT_MATTER          = '_bristlecone_markdown_front_matter';
 	public const META_LEGACY_FRONT_MATTER   = '_bits_markdown_front_matter';
 
+	/**
+	 * Shared instance.
+	 *
+	 * @var self|null
+	 */
 	private static ?self $instance = null;
 
-	/** @var array<int, true> */
+	/**
+	 * Saves converted in wp_insert_post_data, waiting for wp_insert_post.
+	 *
+	 * A new post has no ID yet when its content is converted, and a failed or
+	 * nested insert never reaches wp_insert_post. Each entry is therefore matched
+	 * by the Markdown source written to post_content_filtered, which is unique to
+	 * that save, so front matter can only reach the post it came from.
+	 *
+	 * @var list<array{post_id: int, source: string, front_matter: array<string, mixed>, rewrite: bool}>
+	 */
 	private array $pending = array();
 
-	/** @var array<int, true> */
-	private array $rewrite_ids = array();
-
+	/**
+	 * True while this class updates a post itself.
+	 *
+	 * @var bool
+	 */
 	private bool $skip_conversion = false;
 
-	/** @var array<string, mixed>|null */
-	private ?array $last_front_matter = null;
+	/**
+	 * Priority wpautop had on the_content before a Markdown post removed it.
+	 *
+	 * @var int|null
+	 */
+	private ?int $wpautop_priority = null;
 
+	/**
+	 * Shared instance.
+	 */
 	public static function instance(): self {
 		return self::$instance ??= new self();
 	}
 
+	/**
+	 * Hook saving, editing, revisions, and display.
+	 */
 	public function register(): void {
 		add_filter( 'wp_insert_post_data', array( $this, 'filter_insert_post_data' ), 10, 2 );
 		add_action( 'wp_insert_post', array( $this, 'on_insert_post' ), 10, 2 );
@@ -40,6 +71,7 @@ final class Storage {
 		add_filter( '_wp_post_revision_fields', array( $this, 'revision_fields' ) );
 		add_action( 'wp_restore_post_revision', array( $this, 'restore_revision' ), 10, 2 );
 		add_filter( 'the_content', array( $this, 'maybe_disable_wpautop' ), 8 );
+		add_filter( 'the_content', array( $this, 'restore_wpautop' ), PHP_INT_MAX );
 		add_filter( 'the_content', array( $this, 'wrap_document_content' ), 9 );
 		add_filter( 'wp_kses_allowed_html', array( $this, 'allow_html' ), 10, 2 );
 	}
@@ -61,6 +93,11 @@ final class Storage {
 		);
 	}
 
+	/**
+	 * Whether a post is stored as converted Markdown.
+	 *
+	 * @param int $post_id Post ID.
+	 */
 	public function is_markdown_post( int $post_id ): bool {
 		if ( $post_id <= 0 ) {
 			return false;
@@ -77,6 +114,8 @@ final class Storage {
 
 	/**
 	 * Stamp `_bristlecone_markdown` once a Jetpack/legacy Markdown post is adopted.
+	 *
+	 * @param int $post_id Post ID.
 	 */
 	public function ensure_native_markdown_flag( int $post_id ): void {
 		if ( $post_id <= 0 ) {
@@ -95,8 +134,10 @@ final class Storage {
 	}
 
 	/**
-	 * @param array<string, mixed> $data
-	 * @param array<string, mixed> $postarr
+	 * Convert a whole-document Markdown post as it is saved.
+	 *
+	 * @param array $data Slashed post fields to be saved.
+	 * @param array $postarr Post fields passed to wp_insert_post().
 	 * @return array<string, mixed>
 	 */
 	public function filter_insert_post_data( array $data, array $postarr ): array {
@@ -112,12 +153,12 @@ final class Storage {
 		}
 
 		$inline_edit = isset( $_POST['_inline_edit'] ) ? sanitize_text_field( wp_unslash( $_POST['_inline_edit'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
-		if ( $inline_edit !== '' ) {
+		if ( '' !== $inline_edit ) {
 			return $data;
 		}
 
 		$content = (string) ( $data['post_content'] ?? '' );
-		if ( $content === '' ) {
+		if ( '' === $content ) {
 			return $data;
 		}
 
@@ -129,10 +170,10 @@ final class Storage {
 
 		if ( has_blocks( $unslashed ) ) {
 			$extracted = $this->extract_document_markdown( $unslashed );
-			if ( is_string( $extracted ) && $extracted !== '' ) {
+			if ( is_string( $extracted ) && '' !== $extracted ) {
 				$data['post_content_filtered'] = wp_slash( $extracted );
-				$this->pending[ $post_id ]     = true;
-				$this->transform_and_map( $extracted, $post_id );
+				$result                        = $this->convert( $extracted, array( 'id' => $post_id > 0 ? (string) $post_id : 'p' ) );
+				$this->remember( $post_id, $extracted, $result->front_matter, false );
 			}
 			return $data;
 		}
@@ -142,14 +183,62 @@ final class Storage {
 		}
 
 		$data['post_content_filtered'] = $content;
-		$result                        = $this->transform_and_map( $unslashed, $post_id );
+		$result                        = $this->convert_document( $unslashed, $post_id > 0 ? (string) $post_id : 'p' );
 		$data['post_content']          = wp_slash( $result->html );
-		$this->pending[ $post_id ]     = true;
-		if ( 0 === $post_id ) {
-			$this->rewrite_ids[0] = true;
-		}
+		// A new post's footnote ids need its ID, so it is converted again once it has one.
+		$this->remember( $post_id, $unslashed, $result->front_matter, 0 === $post_id );
 
 		return $data;
+	}
+
+	/**
+	 * Keep a converted save until WordPress reports the post's ID.
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param string $source Markdown source.
+	 * @param array  $front_matter Parsed front matter.
+	 * @param bool   $rewrite Whether to convert again once the post has an ID.
+	 */
+	private function remember( int $post_id, string $source, array $front_matter, bool $rewrite ): void {
+		$this->pending = array_values(
+			array_filter(
+				$this->pending,
+				static fn ( array $entry ): bool => ! ( $entry['post_id'] === $post_id && ( $post_id > 0 || $entry['source'] === $source ) )
+			)
+		);
+
+		$this->pending[] = array(
+			'post_id'      => $post_id,
+			'source'       => $source,
+			'front_matter' => $front_matter,
+			'rewrite'      => $rewrite,
+		);
+
+		// Entries from inserts that failed are never claimed; keep the list short.
+		if ( count( $this->pending ) > 20 ) {
+			array_shift( $this->pending );
+		}
+	}
+
+	/**
+	 * Take the pending entry for a post that was just inserted or updated.
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param string $stored_source Markdown source stored with the post.
+	 * @return array{post_id: int, source: string, front_matter: array<string, mixed>, rewrite: bool}|null
+	 */
+	private function claim( int $post_id, string $stored_source ): ?array {
+		foreach ( $this->pending as $index => $entry ) {
+			$same_post = $entry['post_id'] > 0 && $entry['post_id'] === $post_id;
+			$new_post  = 0 === $entry['post_id'] && $entry['source'] === $stored_source;
+			if ( $same_post || $new_post ) {
+				unset( $this->pending[ $index ] );
+				$this->pending = array_values( $this->pending );
+				return $entry;
+			}
+		}
+
+		return null;
 	}
 
 	/**
@@ -158,6 +247,9 @@ final class Storage {
 	 * Bulk edit, importers, and other plugins calling wp_update_post() pass the
 	 * rendered HTML back. Converting it would overwrite the Markdown source in
 	 * post_content_filtered, so those saves keep the stored source and HTML.
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param string $unslashed Unslashed.
 	 */
 	private function is_unchanged_markdown_save( int $post_id, string $unslashed ): bool {
 		if ( $post_id <= 0 || ! $this->is_markdown_post( $post_id ) ) {
@@ -172,27 +264,35 @@ final class Storage {
 		return (string) $stored->post_content === $unslashed;
 	}
 
+	/**
+	 * Flag the saved post and apply its front matter.
+	 *
+	 * @param int   $post_id Post ID.
+	 * @param mixed $post Post object.
+	 */
 	public function on_insert_post( int $post_id, $post ): void {
-		if ( ! isset( $this->pending[ $post_id ] ) && ! isset( $this->pending[0] ) ) {
+		if ( $this->skip_conversion || $post_id <= 0 || array() === $this->pending ) {
 			return;
 		}
 
-		$rewrite = isset( $this->rewrite_ids[ $post_id ] ) || isset( $this->rewrite_ids[0] );
-		unset( $this->pending[ $post_id ], $this->pending[0], $this->rewrite_ids[ $post_id ], $this->rewrite_ids[0] );
+		$stored_source = is_object( $post ) ? (string) ( $post->post_content_filtered ?? '' ) : '';
+		$entry         = $this->claim( $post_id, $stored_source );
+		if ( null === $entry ) {
+			return;
+		}
 
 		update_post_meta( $post_id, self::META_KEY, 1 );
 
-		if ( is_array( $this->last_front_matter ) ) {
-			FrontMatterMapper::instance()->apply( $post_id, $this->last_front_matter );
-			update_post_meta( $post_id, self::META_FRONT_MATTER, $this->last_front_matter );
-			$this->last_front_matter = null;
+		if ( array() !== $entry['front_matter'] ) {
+			FrontMatterMapper::instance()->apply( $post_id, $entry['front_matter'] );
+			update_post_meta( $post_id, self::META_FRONT_MATTER, $entry['front_matter'] );
 		}
 
-		if ( $rewrite && $post_id > 0 ) {
+		if ( $entry['rewrite'] ) {
 			$stored = get_post( $post_id );
-			$source = $stored instanceof \WP_Post ? (string) $stored->post_content_filtered : '';
-			if ( $source !== '' && ! has_blocks( (string) $stored->post_content ) ) {
-				$result                = $this->convert( $source, array( 'id' => (string) $post_id ) );
+			$source = is_object( $stored ) ? (string) ( $stored->post_content_filtered ?? '' ) : '';
+			if ( '' !== $source && ! has_blocks( (string) $stored->post_content ) ) {
+				$result                = $this->convert_document( $source, (string) $post_id );
 				$this->skip_conversion = true;
 				wp_update_post(
 					wp_slash(
@@ -207,13 +307,19 @@ final class Storage {
 		}
 	}
 
+	/**
+	 * Give editors the Markdown source instead of the stored HTML.
+	 *
+	 * @param string $content Content.
+	 * @param int    $post_id Post ID.
+	 */
 	public function filter_edit_post_content( string $content, int $post_id ): string {
 		if ( ! $this->is_markdown_post( $post_id ) ) {
 			return $content;
 		}
 
 		$post = get_post( $post_id );
-		if ( $post && is_string( $post->post_content_filtered ) && $post->post_content_filtered !== '' ) {
+		if ( $post && is_string( $post->post_content_filtered ) && '' !== $post->post_content_filtered ) {
 			$this->ensure_native_markdown_flag( $post_id );
 			return $post->post_content_filtered;
 		}
@@ -222,7 +328,9 @@ final class Storage {
 	}
 
 	/**
-	 * @param array<string, string> $fields
+	 * Show the Markdown source in revisions.
+	 *
+	 * @param array $fields Revision fields and their labels.
 	 * @return array<string, string>
 	 */
 	public function revision_fields( array $fields ): array {
@@ -230,13 +338,19 @@ final class Storage {
 		return $fields;
 	}
 
+	/**
+	 * Restore a revision from its Markdown source.
+	 *
+	 * @param int $post_id Post ID.
+	 * @param int $revision_id Revision ID.
+	 */
 	public function restore_revision( int $post_id, int $revision_id ): void {
 		if ( ! $this->is_markdown_post( $revision_id ) && ! $this->is_markdown_post( $post_id ) ) {
 			return;
 		}
 
 		$revision = get_post( $revision_id );
-		if ( ! $revision || $revision->post_content_filtered === '' ) {
+		if ( ! $revision || '' === $revision->post_content_filtered ) {
 			return;
 		}
 
@@ -252,6 +366,14 @@ final class Storage {
 		remove_filter( 'wp_revisions_to_keep', '__return_false', 99 );
 	}
 
+	/**
+	 * Markdown posts store finished HTML, so wpautop must not add paragraphs and
+	 * line breaks to it. wpautop is removed for this post only and put back at
+	 * the end of the_content, at the priority it had. If a theme or plugin had
+	 * already removed it, it stays removed.
+	 *
+	 * @param string $content Content.
+	 */
 	public function maybe_disable_wpautop( string $content ): string {
 		$post = get_post();
 		if ( ! $post instanceof \WP_Post ) {
@@ -266,22 +388,39 @@ final class Storage {
 			return $content;
 		}
 
-		remove_filter( 'the_content', 'wpautop' );
-		add_filter(
-			'the_content',
-			static function ( string $value ): string {
-				add_filter( 'the_content', 'wpautop' );
-				return $value;
-			},
-			12
-		);
+		$priority = has_filter( 'the_content', 'wpautop' );
+		if ( false === $priority ) {
+			return $content;
+		}
+
+		remove_filter( 'the_content', 'wpautop', (int) $priority );
+		$this->wpautop_priority ??= (int) $priority;
 
 		return $content;
 	}
 
+	/**
+	 * Put wpautop back after a Markdown post, at the priority it had.
+	 *
+	 * @param string $content Content.
+	 */
+	public function restore_wpautop( string $content ): string {
+		if ( null !== $this->wpautop_priority ) {
+			add_filter( 'the_content', 'wpautop', $this->wpautop_priority );
+			$this->wpautop_priority = null;
+		}
+
+		return $content;
+	}
+
+	/**
+	 * Wrap a whole-document Markdown post for the front-end styles.
+	 *
+	 * @param string $content Content.
+	 */
 	public function wrap_document_content( string $content ): string {
 		$post = get_post();
-		if ( ! $post instanceof \WP_Post || $content === '' ) {
+		if ( ! $post instanceof \WP_Post || '' === $content ) {
 			return $content;
 		}
 
@@ -303,26 +442,27 @@ final class Storage {
 	}
 
 	/**
-	 * @param array<string, mixed> $tags
-	 * @param string|array<string, mixed> $context
+	 * Widen the post allowlist with the tags Markdown produces.
+	 *
+	 * @param array $tags Allowed tags and attributes.
+	 * @param mixed $context Conversion context.
 	 * @return array<string, mixed>
 	 */
 	public function allow_html( array $tags, $context ): array {
-		$sanitizer = new Sanitizer();
-
 		if ( 'post' === $context ) {
-			return $sanitizer->expand_allowed_html( $tags );
+			return ( new Sanitizer() )->expand_allowed_html( $tags );
 		}
 
-		if ( in_array( $context, array( 'pre_comment_content', 'comment' ), true ) ) {
-			return $sanitizer->comment_allowed_html();
-		}
-
+		// Comment contexts are widened by Comments::allow_html(), and only while
+		// a Markdown comment is being saved.
 		return $tags;
 	}
 
 	/**
-	 * @param array<string, mixed> $context
+	 * Convert Markdown with the site's settings and sanitize the result.
+	 *
+	 * @param string $markdown Markdown source.
+	 * @param array  $context Conversion context.
 	 */
 	public function convert( string $markdown, array $context = array() ): ConversionResult {
 		$settings = Settings::instance();
@@ -345,12 +485,30 @@ final class Storage {
 		return new ConversionResult( $html, $result->front_matter, $result->has_math, $result->has_code );
 	}
 
-	private function transform_and_map( string $markdown, int $post_id ): ConversionResult {
-		$result                  = $this->convert( $markdown, array( 'id' => $post_id > 0 ? (string) $post_id : 'p' ) );
-		$this->last_front_matter = $result->front_matter;
-		return $result;
+	/**
+	 * Convert a whole-document post, the HTML stored in post_content.
+	 *
+	 * Only this mode gets WordPress's auto-embed pass on the_content, so a
+	 * paragraph that is only a URL stays plain for it to embed.
+	 *
+	 * @param string $markdown Markdown source.
+	 * @param string $id Document key.
+	 */
+	public function convert_document( string $markdown, string $id ): ConversionResult {
+		return $this->convert(
+			$markdown,
+			array(
+				'id'     => $id,
+				'embeds' => true,
+			)
+		);
 	}
 
+	/**
+	 * The Markdown source of a block-editor post, if any.
+	 *
+	 * @param string $content Content.
+	 */
 	private function extract_document_markdown( string $content ): ?string {
 		if ( ! function_exists( 'parse_blocks' ) ) {
 			return null;

@@ -1,4 +1,9 @@
 <?php
+/**
+ * Renders fenced code with highlight.php when a language is known.
+ *
+ * @package BristleconeMarkdown
+ */
 
 declare(strict_types=1);
 
@@ -38,13 +43,29 @@ final class FencedCodeRenderer implements NodeRendererInterface {
 		'plain'     => '',
 	);
 
+	/**
+	 * Syntax highlighter, created once.
+	 *
+	 * @var Highlighter
+	 */
 	private Highlighter $highlighter;
 
+	/**
+	 * Create the renderer with a highlighter.
+	 *
+	 * @param Highlighter|null $highlighter Highlighter.
+	 */
 	public function __construct( ?Highlighter $highlighter = null ) {
 		$this->highlighter = $highlighter ?? new Highlighter();
 	}
 
-	public function render( Node $node, ChildNodeRendererInterface $childRenderer ): \Stringable {
+	/**
+	 * Render a fenced code block, highlighted when its language is known.
+	 *
+	 * @param Node                       $node Node to render.
+	 * @param ChildNodeRendererInterface $child_renderer Renders child nodes.
+	 */
+	public function render( Node $node, ChildNodeRendererInterface $child_renderer ): \Stringable {
 		FencedCode::assertInstanceOf( $node );
 
 		$attrs    = $node->data->getData( 'attributes' );
@@ -53,7 +74,7 @@ final class FencedCodeRenderer implements NodeRendererInterface {
 		$code     = $node->getLiteral();
 		$resolved = $this->resolve_language( $language );
 
-		if ( $resolved !== '' ) {
+		if ( '' !== $resolved ) {
 			try {
 				$highlighted = $this->highlighter->highlight( $resolved, $code );
 				$attrs->append( 'class', 'hljs language-' . $highlighted->language );
@@ -62,12 +83,12 @@ final class FencedCodeRenderer implements NodeRendererInterface {
 					array( 'class' => 'bristlecone-markdown-code' ),
 					new HtmlElement( 'code', $attrs->export(), $highlighted->value )
 				);
-			} catch ( \Throwable ) {
-				// Fall through to escaped output.
+			} catch ( \Throwable ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
+				// An unknown or broken grammar falls through to escaped output below.
 			}
 		}
 
-		if ( $language !== '' ) {
+		if ( '' !== $language ) {
 			$class = str_starts_with( $language, 'language-' ) ? $language : 'language-' . $language;
 			$attrs->append( 'class', $class );
 		}
@@ -79,12 +100,17 @@ final class FencedCodeRenderer implements NodeRendererInterface {
 		);
 	}
 
+	/**
+	 * The highlighter's name for a fence's language, or null.
+	 *
+	 * @param string $language Language from the fence's info string.
+	 */
 	private function resolve_language( string $language ): string {
 		$language = strtolower( ltrim( $language, '.' ) );
 		if ( str_starts_with( $language, 'language-' ) ) {
 			$language = substr( $language, 9 );
 		}
-		if ( $language === '' ) {
+		if ( '' === $language ) {
 			return '';
 		}
 		if ( array_key_exists( $language, self::ALIASES ) ) {

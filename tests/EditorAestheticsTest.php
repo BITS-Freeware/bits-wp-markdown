@@ -16,16 +16,10 @@ final class EditorAestheticsTest extends TestCase {
 		return dirname( __DIR__ );
 	}
 
-	public function test_version_is_feature_bump(): void {
-		$plugin = file_get_contents( $this->plugin_root() . '/bristlecone-markdown.php' );
-		$readme = file_get_contents( $this->plugin_root() . '/readme.txt' );
+	public function test_version_fields_agree(): void {
+		require_once $this->plugin_root() . '/bin/release-checks.php';
 
-		$this->assertIsString( $plugin );
-		$this->assertIsString( $readme );
-		$this->assertMatchesRegularExpression( '/^\s*\*\s*Version:\s*1\.6\.0$/m', $plugin );
-		$this->assertStringContainsString( "define( 'BRISTLECONE_MARKDOWN_VERSION', '1.6.0' );", $plugin );
-		$this->assertMatchesRegularExpression( '/^Stable tag:\s*1\.6\.0$/m', $readme );
-		$this->assertStringContainsString( '= 1.6.0 =', $readme );
+		$this->assertSame( array(), bristlecone_markdown_release_problems( $this->plugin_root() ) );
 	}
 
 	public function test_initial_slash_opens_block_search(): void {
@@ -54,7 +48,7 @@ final class EditorAestheticsTest extends TestCase {
 
 		// The helper loads before the block script.
 		$this->assertStringContainsString( "'bristlecone-markdown-list-continuation',\n\t\t\tBRISTLECONE_MARKDOWN_URL . 'assets/js/list-continuation.js'", $php );
-		$this->assertMatchesRegularExpression( "/'wp-dom-ready',\\s*'bristlecone-markdown-list-continuation',\\s*\\)/", $php );
+		$this->assertMatchesRegularExpression( "/'wp-dom-ready',\\s*'bristlecone-markdown-list-continuation',\\s*'bristlecone-markdown-editor-helpers',\\s*\\)/", $php );
 
 		$this->assertStringContainsString( 'Pressing Return in a list starts the next bullet or number', $readme );
 	}
@@ -94,7 +88,7 @@ final class EditorAestheticsTest extends TestCase {
 		$this->assertStringContainsString( 'compatibility', $js );
 	}
 
-	public function test_editor_css_is_borderless_and_not_flexinvoice(): void {
+	public function test_editor_css_is_borderless_and_has_no_second_brand(): void {
 		$css = file_get_contents( $this->plugin_root() . '/assets/css/editor.css' );
 		$this->assertIsString( $css );
 		$this->assertStringContainsString( 'resize: none', $css );
@@ -124,9 +118,9 @@ final class EditorAestheticsTest extends TestCase {
 		$this->assertStringContainsString( 'impeccable:product-schema 1', $product );
 		$this->assertStringContainsString( 'Bristlecone Markdown', $product );
 		$this->assertStringContainsString( 'The Writing Canvas', $design );
-		$this->assertStringContainsString( 'Do not copy FlexInvoice', $design );
+		$this->assertStringContainsString( "Do not copy another product's paper/ink/teal palette", $design );
 		$this->assertStringContainsString( 'Do not load Newsreader', $design );
 		$this->assertStringContainsString( 'ship Jetpack logos', $design );
-		$this->assertStringContainsString( 'Must not import FlexInvoice', $product );
+		$this->assertStringContainsString( "Must not import another product's visual tokens", $product );
 	}
 }

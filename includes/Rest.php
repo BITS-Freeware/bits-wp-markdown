@@ -1,4 +1,9 @@
 <?php
+/**
+ * REST API: iA Writer publish, Gutenberg document wrapping, live preview.
+ *
+ * @package BristleconeMarkdown
+ */
 
 declare(strict_types=1);
 
@@ -9,23 +14,45 @@ namespace Bristlecone\Markdown;
  */
 final class Rest {
 
+	/**
+	 * Largest Markdown source the preview endpoint converts, in bytes.
+	 */
+	public const PREVIEW_MAX_BYTES = 2 * 1024 * 1024;
+
+	/**
+	 * Shared instance.
+	 *
+	 * @var self|null
+	 */
 	private static ?self $instance = null;
 
+	/**
+	 * Shared instance.
+	 */
 	public static function instance(): self {
 		return self::$instance ??= new self();
 	}
 
+	/**
+	 * Hook the REST routes and filters.
+	 */
 	public function register(): void {
 		add_action( 'rest_api_init', array( $this, 'register_routes' ) );
 		add_action( 'rest_api_init', array( $this, 'register_type_filters' ) );
 	}
 
+	/**
+	 * Return Markdown source to editors for each enabled post type.
+	 */
 	public function register_type_filters(): void {
 		foreach ( Settings::instance()->enabled_post_types() as $type ) {
 			add_filter( "rest_prepare_{$type}", array( $this, 'filter_prepare' ), 10, 3 );
 		}
 	}
 
+	/**
+	 * Register the preview route.
+	 */
 	public function register_routes(): void {
 		register_rest_route(
 			'bristlecone-markdown/v1',
@@ -45,8 +72,9 @@ final class Rest {
 				},
 				'args'                => array(
 					'markdown' => array(
-						'type'     => 'string',
-						'required' => true,
+						'type'              => 'string',
+						'required'          => true,
+						'validate_callback' => array( self::class, 'validate_preview_source' ),
 					),
 					'post_id'  => array(
 						'type'    => 'integer',
@@ -58,7 +86,27 @@ final class Rest {
 	}
 
 	/**
-	 * @param \WP_REST_Request $request
+	 * Refuse a preview source too large to convert in one request.
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return true|\WP_Error
+	 */
+	public static function validate_preview_source( $value ) {
+		if ( ! is_string( $value ) ) {
+			return new \WP_Error( 'rest_invalid_type', __( 'The Markdown source must be text.', 'bristlecone-markdown' ), array( 'status' => 400 ) );
+		}
+
+		if ( strlen( $value ) > self::PREVIEW_MAX_BYTES ) {
+			return new \WP_Error( 'bristlecone_markdown_preview_too_large', __( 'The Markdown source is too large to preview.', 'bristlecone-markdown' ), array( 'status' => 413 ) );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Convert Markdown for the block editor's preview.
+	 *
+	 * @param \WP_REST_Request $request REST request.
 	 * @return \WP_REST_Response
 	 */
 	public function preview( $request ) {
@@ -81,9 +129,11 @@ final class Rest {
 	}
 
 	/**
-	 * @param \WP_REST_Response $response
-	 * @param \WP_Post          $post
-	 * @param \WP_REST_Request  $request
+	 * Return Markdown source instead of HTML to clients that edit the post.
+	 *
+	 * @param \WP_REST_Response $response REST response.
+	 * @param \WP_Post          $post Post object.
+	 * @param \WP_REST_Request  $request REST request.
 	 * @return \WP_REST_Response
 	 */
 	public function filter_prepare( $response, $post, $request ) {
@@ -96,7 +146,7 @@ final class Rest {
 		}
 
 		$source = is_string( $post->post_content_filtered ) ? $post->post_content_filtered : '';
-		if ( $source === '' ) {
+		if ( '' === $source ) {
 			return $response;
 		}
 
@@ -122,11 +172,13 @@ final class Rest {
 	}
 
 	/**
-	 * @param \WP_REST_Request $request
+	 * Whether a REST request comes from the block editor.
+	 *
+	 * @param \WP_REST_Request $request REST request.
 	 */
 	private function is_block_editor_request( $request ): bool {
 		$locale = $request->get_param( '_locale' );
-		if ( is_string( $locale ) && $locale !== '' ) {
+		if ( is_string( $locale ) && '' !== $locale ) {
 			return true;
 		}
 
@@ -138,6 +190,11 @@ final class Rest {
 		return false;
 	}
 
+	/**
+	 * Wrap Markdown source in a Markdown block.
+	 *
+	 * @param string $markdown Markdown source.
+	 */
 	private function wrap_markdown_block( string $markdown ): string {
 		return Block::serialize_source( $markdown );
 	}

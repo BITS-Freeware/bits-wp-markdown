@@ -1,54 +1,47 @@
-# Impeccable.style
+# Writing Surface Craft Notes
 
-Status of [Impeccable](https://impeccable.style/) on Bristlecone Markdown. Visual craft sits **beside** product docs. It is **not** a redesign of wp-admin, Classic Editor, or published posts.
+How the block editor's writing surface for Bristlecone Markdown is designed. Visual craft sits **beside** the product docs. It is **not** a redesign of wp-admin, the Classic Editor, or published posts.
 
 ## Status
 
-**Process borrowed; full skill pack not installed here.**
-
-Account policy (`Zyniker13/Documentation` `cursor-and-bots/08-impeccable-design-skills.md`): Impeccable is **not installed** pending Mahler go-ahead. The skill pack targets Next/Tailwind apps, not this WordPress PHP plugin.
-
-The 1.2.0 writing-surface pass used Impeccable *as a craft process* (quieter chrome, inherit type, canvas not card). That is recorded in Bristlecone-owned notes only:
+The 1.2.0 writing-surface pass borrowed the craft process of [Impeccable](https://impeccable.style/) (quieter chrome, inherited type, a canvas rather than a card). Its skill pack targets JavaScript application stacks, not a WordPress PHP plugin, so it is not installed here. The outcome is recorded in this repository only:
 
 - Product context: [`PRODUCT.md`](../PRODUCT.md)
-- Visual system: [`DESIGN.md`](../DESIGN.md) — **locks the writing canvas** (inherit placeholder, mono source, borderless preview). Not FlexInvoice paper/ink/teal.
+- Visual system: [`DESIGN.md`](../DESIGN.md), which **locks the writing canvas** (inherited placeholder, monospace source, borderless preview).
 
-Do **not** vendor `.cursor/skills/impeccable`, Cursor agents, `hooks.json`, launcher scripts, or `.impeccable/` (`config.json`, `design.json`) in this repo.
+Do not vendor editor skill packs, agent configuration, hook files, launcher scripts, or `.impeccable/` settings into this repository.
 
-## Complement, not replacement
+## Complement, Not Replacement
 
-Impeccable’s generic craft vocabulary (quieter, typeset, distill, polish) informed the pass. This plugin’s product docs own what Bristlecone Markdown *is*.
+Impeccable's general craft vocabulary (quieter, typeset, distill, polish) informed the pass. This plugin's product docs own what Bristlecone Markdown *is*.
 
 | Source | Owns |
 | --- | --- |
 | `readme.txt` / `docs/plugin-home.md` | Public product copy, syntax, Jetpack coexistence |
 | `PRODUCT.md` | Audience and constraints for writing-surface work |
 | `DESIGN.md` | Visual rules for the **block editor writing surface** |
-| PHP (`includes/`) | Parser, storage, REST preview, Classic/document paths |
+| PHP (`includes/`) | Parser, storage, REST preview, and the Classic Editor and document paths |
 
-Do not let `DESIGN.md` invent Jetpack branding, FlexInvoice tokens, a bundler, or parser changes.
+Do not let `DESIGN.md` invent Jetpack branding, another product's tokens, a bundler, or parser changes.
 
 ## Scope
 
-**In:** `assets/js/block.js`, `assets/css/editor.css`, and the empty / selected / unselected states of `bristlecone/markdown` (including shared `markdownEdit` used by compatibility aliases).
+**In:** `assets/js/block.js`, `assets/css/editor.css`, and the empty, selected, and unselected states of `bristlecone/markdown` (including the shared `markdownEdit` used by compatibility aliases).
 
-**Out:** `assets/css/frontend.css` content styling, Classic Editor, comments, Tools converter, wp-admin settings screens, marketing pages.
+**Out:** `assets/css/frontend.css` content styling, the Classic Editor, comments, the Tools converter, wp-admin settings screens, and marketing pages.
 
-## How Cloud Agents should use it
+## Working on the Writing Surface
 
-1. Load `PRODUCT.md` and `DESIGN.md` before touching the writing surface.
-2. This surface should disappear into writing Markdown.
-3. Prefer quieter chrome, inherit type, and distill over adding UI. Do not run unconstrained bolder, trendy, or from-scratch direction unless a ticket says to replace the look.
-4. Skip this process on parser, storage, REST, Classic, comments, or Jetpack-adoption tickets.
+1. Read `PRODUCT.md` and `DESIGN.md` before changing the writing surface.
+2. The surface should disappear into writing Markdown.
+3. Prefer quieter chrome, inherited type, and distilling over adding UI. Do not start a bolder, trendier, or from-scratch direction unless the change is meant to replace the look.
+4. Skip this process for parser, storage, REST, Classic Editor, comment, or Jetpack-adoption changes.
 
-Process templates (structure only, not tokens): `Zyniker13/FlexInvoice` `PRODUCT.md` / `DESIGN.md` / `docs/impeccable.md`; account note `Zyniker13/Documentation` `cursor-and-bots/08-impeccable-design-skills.md`.
+## Release Zip
 
-## Zip notes
-
-`.distignore` and `.gitattributes` keep `PRODUCT.md`, `DESIGN.md`, and `docs/` out of the WordPress.org zip. These files are process notes for the GitHub repo, not plugin runtime.
+`.distignore` and `.gitattributes` keep `PRODUCT.md`, `DESIGN.md`, and `docs/` out of the WordPress.org zip. These files are notes for the repository, not plugin runtime.
 
 ## Upstream
 
 - https://impeccable.style/
 - https://github.com/pbakaus/impeccable
-- Account note: [`Zyniker13/Documentation` `cursor-and-bots/08-impeccable-design-skills.md`](https://github.com/Zyniker13/Documentation/blob/main/cursor-and-bots/08-impeccable-design-skills.md)

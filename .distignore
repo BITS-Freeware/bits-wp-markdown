@@ -8,15 +8,18 @@
 .DS_Store
 Thumbs.db
 
-# Agent / design process (not shipped on WordPress.org)
+# Repository documentation and design process (not shipped on WordPress.org)
+README.md
+SECURITY.md
 PRODUCT.md
 DESIGN.md
 CLAUDE.md
 
-# Tests and PHPUnit
+# Tests, PHPUnit, and PHPCS
 tests
 phpunit.xml
 phpunit.xml.dist
+phpcs.xml.dist
 .phpunit.cache
 .phpunit.result.cache
 

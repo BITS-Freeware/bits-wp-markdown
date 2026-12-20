@@ -5,8 +5,8 @@
   "license": "GPL-2.0-or-later",
   "homepage": "https://bristleconeit.com/bristlecone-markdown",
   "support": {
-    "issues": "https://github.com/Zyniker13/bits-wp-markdown/issues",
-    "source": "https://github.com/Zyniker13/bits-wp-markdown"
+    "issues": "https://github.com/BITS-Freeware/bits-wp-markdown/issues",
+    "source": "https://github.com/BITS-Freeware/bits-wp-markdown"
   },
   "require": {
     "php": ">=8.3",
@@ -15,7 +15,11 @@
     "symfony/yaml": "^7.3 || ^8.1"
   },
   "require-dev": {
-    "phpunit/phpunit": "^10.5"
+    "phpcompatibility/phpcompatibility-wp": "^2.1",
+    "phpunit/phpunit": "^10.5",
+    "roots/wordpress-no-content": "6.4.*",
+    "wp-cli/i18n-command": "^2.6",
+    "wp-coding-standards/wpcs": "^3.1"
   },
   "autoload": {
     "psr-4": {
@@ -32,6 +36,10 @@
     "optimize-autoloader": true,
     "platform": {
       "php": "8.3.0"
+    },
+    "allow-plugins": {
+      "roots/wordpress-core-installer": true,
+      "dealerdirect/phpcodesniffer-composer-installer": true
     }
   },
   "scripts": {
@@ -39,7 +47,8 @@
       "phpunit",
       "@test:js"
     ],
-    "test:js": "node --test tests/js/list-continuation.test.js",
-    "release": "@php bin/build-release.php"
+    "test:js": "node --test tests/js/*.test.js",
+    "release": "@php bin/build-release.php",
+    "make-pot": "wp i18n make-pot . languages/bristlecone-markdown.pot --exclude=vendor,tests,dist,assets/vendor,node_modules --no-location --headers='{\"Report-Msgid-Bugs-To\":\"https://wordpress.org/support/plugin/bristlecone-markdown\"}'"
   }
 }
