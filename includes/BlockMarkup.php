@@ -1,4 +1,9 @@
 <?php
+/**
+ * Gutenberg markup helpers for Markdown blocks (Bristlecone, legacy BITS, aliases).
+ *
+ * @package BristleconeMarkdown
+ */
 
 declare(strict_types=1);
 
@@ -20,8 +25,8 @@ final class BlockMarkup {
 	 * Read Markdown from block attributes. Built-ins use a fixed key; custom
 	 * aliases may omit a key and fall back to source, then content, then markdown.
 	 *
-	 * @param array<string, mixed> $block
-	 * @param list<BlockAlias>     $extra_aliases
+	 * @param array            $block Parsed block.
+	 * @param list<BlockAlias> $extra_aliases Extra aliases.
 	 */
 	public static function markdown_from_block( array $block, array $extra_aliases = array() ): ?string {
 		$name  = isset( $block['blockName'] ) && is_string( $block['blockName'] ) ? $block['blockName'] : '';
@@ -47,10 +52,11 @@ final class BlockMarkup {
 	/**
 	 * Prefer an explicit attribute; if omitted, try source, then content, then markdown.
 	 *
-	 * @param array<string, mixed> $attrs
+	 * @param array       $attrs Block attributes.
+	 * @param string|null $preferred Attribute that holds the source, or null.
 	 */
 	public static function source_from_attrs( array $attrs, ?string $preferred = null ): ?string {
-		if ( is_string( $preferred ) && $preferred !== '' ) {
+		if ( is_string( $preferred ) && '' !== $preferred ) {
 			if ( array_key_exists( $preferred, $attrs ) ) {
 				return is_string( $attrs[ $preferred ] ) ? $attrs[ $preferred ] : null;
 			}
@@ -70,8 +76,8 @@ final class BlockMarkup {
 	/**
 	 * Extract Markdown from a document that is a single Markdown block (plus empty freeform).
 	 *
-	 * @param list<array<string, mixed>> $blocks
-	 * @param list<BlockAlias>           $extra_aliases
+	 * @param array            $blocks Blocks.
+	 * @param list<BlockAlias> $extra_aliases Extra aliases.
 	 */
 	public static function document_markdown_from_blocks( array $blocks, array $extra_aliases = array() ): ?string {
 		$named = array();
@@ -93,6 +99,9 @@ final class BlockMarkup {
 	}
 
 	/**
+	 * Markdown sources of every Jetpack Markdown block in a post.
+	 *
+	 * @param string $content Content.
 	 * @return list<string>
 	 */
 	public static function extract_jetpack_sources( string $content ): array {
@@ -104,6 +113,11 @@ final class BlockMarkup {
 	}
 
 	/**
+	 * Markdown sources of every block with the given name.
+	 *
+	 * @param string      $content Content.
+	 * @param string      $block_name Block name.
+	 * @param string|null $attribute Source attribute name, or null for the fallbacks.
 	 * @return list<string>
 	 */
 	public static function extract_named_sources( string $content, string $block_name, ?string $attribute = null ): array {
@@ -117,7 +131,8 @@ final class BlockMarkup {
 	/**
 	 * Rewrite jetpack/markdown comments to bristlecone/markdown. Other blocks are unchanged.
 	 *
-	 * @param callable(string): string $html_from_source
+	 * @param string   $content Content.
+	 * @param callable $html_from_source Converts Markdown source to HTML.
 	 * @return array{content: string, converted: int, errors: int}
 	 */
 	public static function rewrite_jetpack_markdown_blocks( string $content, callable $html_from_source ): array {
@@ -125,8 +140,11 @@ final class BlockMarkup {
 	}
 
 	/**
-	 * @param list<BlockAlias>         $aliases
-	 * @param callable(string): string $html_from_source
+	 * Rewrite every aliased block in a post as a Markdown block.
+	 *
+	 * @param string           $content Content.
+	 * @param list<BlockAlias> $aliases Adopted block aliases.
+	 * @param callable         $html_from_source Converts Markdown source to HTML.
 	 * @return array{content: string, converted: int, errors: int}
 	 */
 	public static function rewrite_aliased_blocks( string $content, array $aliases, callable $html_from_source ): array {
@@ -148,12 +166,17 @@ final class BlockMarkup {
 	}
 
 	/**
-	 * @param callable(string): string $html_from_source
+	 * Rewrite every block with the given name as a Markdown block.
+	 *
+	 * @param string      $content Content.
+	 * @param string      $block_name Block name.
+	 * @param string|null $attribute Source attribute name, or null for the fallbacks.
+	 * @param callable    $html_from_source Converts Markdown source to HTML.
 	 * @return array{content: string, converted: int, errors: int}
 	 */
 	public static function rewrite_named_blocks( string $content, string $block_name, ?string $attribute, callable $html_from_source ): array {
 		$found = self::find_named_blocks( $content, $block_name, $attribute );
-		if ( $found === array() ) {
+		if ( array() === $found ) {
 			return array(
 				'content'   => $content,
 				'converted' => 0,
@@ -170,12 +193,14 @@ final class BlockMarkup {
 			$out .= substr( $content, $cursor, $block['start'] - $cursor );
 			try {
 				$html = $html_from_source( $block['source'] );
-				if ( ! is_string( $html ) ) {
-					throw new \RuntimeException( 'Converter must return a string.' );
-				}
+			} catch ( \Throwable ) {
+				$html = null;
+			}
+			if ( is_string( $html ) ) {
 				$out .= self::serialize_bristlecone( $block['source'], $html, self::attrs_without_source( $block['attrs'], $attribute ) );
 				++$converted;
-			} catch ( \Throwable ) {
+			} else {
+				// A converter that fails or returns a non-string leaves the block untouched.
 				$out .= substr( $content, $block['start'], $block['end'] - $block['start'] );
 				++$errors;
 			}
@@ -194,13 +219,15 @@ final class BlockMarkup {
 	/**
 	 * Map a foreign Markdown block’s attributes onto a Bristlecone attribute set.
 	 *
-	 * @param array<string, mixed> $foreign_attrs
+	 * @param array       $foreign_attrs Foreign attrs.
+	 * @param string      $html HTML.
+	 * @param string|null $preferred Attribute that holds the source, or null.
 	 * @return array<string, mixed>
 	 */
 	public static function bristlecone_attrs_from_alias( array $foreign_attrs, string $html, ?string $preferred = null ): array {
-		$source = self::source_from_attrs( $foreign_attrs, $preferred );
-		$source = is_string( $source ) ? $source : '';
-		$attrs  = self::attrs_without_source( $foreign_attrs, $preferred );
+		$source            = self::source_from_attrs( $foreign_attrs, $preferred );
+		$source            = is_string( $source ) ? $source : '';
+		$attrs             = self::attrs_without_source( $foreign_attrs, $preferred );
 		$attrs['markdown'] = $source;
 		$attrs['html']     = $html;
 		return $attrs;
@@ -209,7 +236,8 @@ final class BlockMarkup {
 	/**
 	 * Map Jetpack block attributes onto a Bristlecone Markdown block attribute set.
 	 *
-	 * @param array<string, mixed> $jetpack_attrs
+	 * @param array  $jetpack_attrs Jetpack attrs.
+	 * @param string $html HTML.
 	 * @return array<string, mixed>
 	 */
 	public static function bristlecone_attrs_from_jetpack( array $jetpack_attrs, string $html ): array {
@@ -217,7 +245,11 @@ final class BlockMarkup {
 	}
 
 	/**
-	 * @param array<string, mixed> $extra_attrs
+	 * Serialize a Markdown block with its source and rendered HTML.
+	 *
+	 * @param string $markdown Markdown source.
+	 * @param string $html HTML.
+	 * @param array  $extra_attrs Other block attributes to keep.
 	 */
 	public static function serialize_bristlecone( string $markdown, string $html, array $extra_attrs = array() ): string {
 		$attrs = self::bristlecone_attrs_from_jetpack(
@@ -243,6 +275,11 @@ final class BlockMarkup {
 		return '<!-- wp:' . self::BRISTLECONE . ' ' . $encoded . " -->\n" . $inner . "\n<!-- /wp:" . self::BRISTLECONE . ' -->';
 	}
 
+	/**
+	 * The block's saved HTML wrapper around rendered Markdown.
+	 *
+	 * @param string $html HTML.
+	 */
 	public static function inner_html( string $html ): string {
 		return '<div class="wp-block-bristlecone-markdown bristlecone-markdown">' . $html . '</div>';
 	}
@@ -250,10 +287,11 @@ final class BlockMarkup {
 	/**
 	 * Gutenberg comment-safe JSON (same escapes as serialize_block_attributes()).
 	 *
-	 * @param array<string, mixed> $attributes
+	 * @param array $attributes Block attributes.
 	 */
 	public static function encode_block_attributes( array $attributes ): string {
-		$encoded = json_encode( $attributes, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+		// Plain json_encode(): this must match core's serialize_block_attributes() byte for byte, and runs in tests without WordPress.
+		$encoded = json_encode( $attributes, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode
 		if ( ! is_string( $encoded ) ) {
 			return '{}';
 		}
@@ -268,6 +306,9 @@ final class BlockMarkup {
 	}
 
 	/**
+	 * Every Jetpack Markdown block in a post, with its position.
+	 *
+	 * @param string $content Content.
 	 * @return list<array{source: string, attrs: array<string, mixed>, start: int, end: int, inner_html: string}>
 	 */
 	public static function find_jetpack_markdown_blocks( string $content ): array {
@@ -275,6 +316,11 @@ final class BlockMarkup {
 	}
 
 	/**
+	 * Every block with the given name in a post, with its position.
+	 *
+	 * @param string      $content Content.
+	 * @param string      $block_name Block name.
+	 * @param string|null $attribute Source attribute name, or null for the fallbacks.
 	 * @return list<array{source: string, attrs: array<string, mixed>, start: int, end: int, inner_html: string, name: string}>
 	 */
 	public static function find_named_blocks( string $content, string $block_name, ?string $attribute = null ): array {
@@ -306,7 +352,7 @@ final class BlockMarkup {
 					'end'        => $parsed['opener_end'],
 					'inner_html' => '',
 				);
-				$offset = $parsed['opener_end'];
+				$offset  = $parsed['opener_end'];
 				continue;
 			}
 
@@ -319,7 +365,7 @@ final class BlockMarkup {
 				if ( false === $next ) {
 					break;
 				}
-				if ( preg_match( '/^<!--\s+\/wp:' . preg_quote( $close_raw, '/' ) . '\s+-->/', substr( $content, $next ), $close_match ) ) {
+				if ( preg_match( '/\G<!--\s+\/wp:' . preg_quote( $close_raw, '/' ) . '\s+-->/', $content, $close_match, 0, $next ) ) {
 					$closer = $next;
 					$end    = $next + strlen( $close_match[0] );
 					break;
@@ -340,7 +386,7 @@ final class BlockMarkup {
 				'end'        => $end,
 				'inner_html' => substr( $content, $parsed['opener_end'], $closer - $parsed['opener_end'] ),
 			);
-			$offset = $end;
+			$offset  = $end;
 		}
 
 		return $found;
@@ -349,6 +395,7 @@ final class BlockMarkup {
 	/**
 	 * Every Gutenberg opener in $content, including nested blocks.
 	 *
+	 * @param string $content Content.
 	 * @return list<array{name: string, attrs: array<string, mixed>, start: int, end: int, inner_html: string}>
 	 */
 	public static function find_all_blocks( string $content ): array {
@@ -376,7 +423,7 @@ final class BlockMarkup {
 					'end'        => $parsed['opener_end'],
 					'inner_html' => '',
 				);
-				$offset = $parsed['opener_end'];
+				$offset  = $parsed['opener_end'];
 				continue;
 			}
 
@@ -388,7 +435,7 @@ final class BlockMarkup {
 				if ( false === $next ) {
 					break;
 				}
-				if ( preg_match( '/^<!--\s+\/wp:' . preg_quote( $parsed['raw'], '/' ) . '\s+-->/', substr( $content, $next ), $close_match ) ) {
+				if ( preg_match( '/\G<!--\s+\/wp:' . preg_quote( $parsed['raw'], '/' ) . '\s+-->/', $content, $close_match, 0, $next ) ) {
 					$closer = $next;
 					$end    = $next + strlen( $close_match[0] );
 					break;
@@ -414,11 +461,14 @@ final class BlockMarkup {
 	}
 
 	/**
-	 * @param array<string, mixed> $attrs
+	 * Block attributes other than the Markdown source.
+	 *
+	 * @param array       $attrs Block attributes.
+	 * @param string|null $preferred Attribute that holds the source, or null.
 	 * @return array<string, mixed>
 	 */
 	private static function attrs_without_source( array $attrs, ?string $preferred ): array {
-		if ( is_string( $preferred ) && $preferred !== '' ) {
+		if ( is_string( $preferred ) && '' !== $preferred ) {
 			unset( $attrs[ $preferred ] );
 			return $attrs;
 		}
@@ -428,11 +478,16 @@ final class BlockMarkup {
 	}
 
 	/**
+	 * Parse the block comment that opens at the given offset.
+	 *
+	 * @param string      $content Content.
+	 * @param int         $pos Offset of the block comment.
+	 * @param string|null $only_name Block name to match, or null for any.
 	 * @return array{name: string, raw: string, attrs: array<string, mixed>, void: bool, opener_end: int}|null
 	 */
 	private static function parse_block_opener( string $content, int $pos, ?string $only_name ): ?array {
-		$slice = substr( $content, $pos );
-		if ( ! preg_match( '/^<!--\s+wp:((?:[a-z0-9-]+\/)?[a-z0-9-]+)\b/', $slice, $match ) ) {
+		// \G anchors at $pos without copying the rest of the post for every comment.
+		if ( ! preg_match( '/\G<!--\s+wp:((?:[a-z0-9-]+\/)?[a-z0-9-]+)\b/', $content, $match, 0, $pos ) ) {
 			return null;
 		}
 
@@ -489,6 +544,10 @@ final class BlockMarkup {
 	}
 
 	/**
+	 * The JSON object that starts at the given offset, with where it ends.
+	 *
+	 * @param string $content Content.
+	 * @param int    $start Offset of the opening brace.
 	 * @return array{json: string, end: int}|null
 	 */
 	private static function extract_json_object( string $content, int $start ): ?array {
@@ -534,6 +593,11 @@ final class BlockMarkup {
 		return null;
 	}
 
+	/**
+	 * Whether a character is ASCII whitespace.
+	 *
+	 * @param string $char One character.
+	 */
 	private static function is_ascii_space( string $char ): bool {
 		return ' ' === $char || "\t" === $char || "\n" === $char || "\r" === $char;
 	}

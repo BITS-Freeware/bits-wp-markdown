@@ -4,7 +4,7 @@ WordPress plugin by [Bristlecone IT Services](https://bristleconeit.com). Write 
 
 Plugin homepage: [https://bristleconeit.com/bristlecone-markdown](https://bristleconeit.com/bristlecone-markdown).
 
-Development repository: [https://github.com/Zyniker13/bits-wp-markdown](https://github.com/Zyniker13/bits-wp-markdown).
+Development repository: [https://github.com/BITS-Freeware/bits-wp-markdown](https://github.com/BITS-Freeware/bits-wp-markdown).
 
 ## Requirements
 
@@ -22,7 +22,7 @@ composer test
 
 ## Dependency Updates
 
-Dependabot (`.github/dependabot.yml`) opens weekly pull requests for Composer and GitHub Actions updates, grouping minor and patch releases. CI (`.github/workflows/ci.yml`) runs the test suite on PHP 8.3, 8.4 and 8.5 and runs `composer audit` on every push and pull request, and weekly on a schedule so a newly published advisory turns the audit job red. KaTeX in `assets/vendor/katex/` is copied in by hand and is not covered by either.
+Dependabot (`.github/dependabot.yml`) opens weekly pull requests for Composer and GitHub Actions updates, grouping minor and patch releases. CI (`.github/workflows/ci.yml`) runs the test suite on PHP 8.3, 8.4, and 8.5 and runs `composer audit` on every push and pull request, and weekly on a schedule so a newly published advisory turns the audit job red. KaTeX in `assets/vendor/katex/` is copied in by hand and is not covered by either.
 
 The Gutenberg block is plain `wp.*` JavaScript (no build step). Editor writing-surface craft notes: `PRODUCT.md`, `DESIGN.md`, `docs/impeccable.md`.
 
@@ -32,9 +32,21 @@ This directory is the plugin root. `readme.txt` is the file WordPress.org uses. 
 
 Do not include Jetpack in directory tags.
 
-WordPress.org assets (icon, banner, screenshots) belong in the plugin’s SVN `/assets` directory after approval, not in this zip.
+The plugin is listed at [wordpress.org/plugins/bristlecone-markdown](https://wordpress.org/plugins/bristlecone-markdown/). WordPress.org assets (icon, banner, screenshots) belong in the plugin’s SVN `/assets` directory, not in this zip.
 
-Plugin settings are at **Bristlecone → Markdown** (`admin.php?page=bristlecone-markdown`). Older bookmarks under Settings (`options-general.php?page=bristlecone-markdown`) redirect there. The Bristlecone parent menu is shared with Bristlecone Admin Styles when that plugin is active.
+Plugin settings are at **Bristlecone → Markdown** (`admin.php?page=bristlecone-markdown`). Older bookmarks under Settings (`options-general.php?page=bristlecone-markdown`) redirect there.
+
+## Shared Bristlecone Menu
+
+Bristlecone plugins share one top-level **Bristlecone** menu (slug `bristlecone`, capability `manage_options`, the same “B” icon). Whichever plugin runs first on `admin_menu` creates it; the others attach their pages to it. Each plugin hooks `admin_menu` at its own priority:
+
+| Plugin | `admin_menu` priority |
+| --- | --- |
+| Bristlecone Admin Styles | 9 |
+| Bristlecone Markdown | 10 |
+| zFolio Connector | 11 |
+
+A new Bristlecone plugin takes the next free priority and adds itself to this table in every plugin. The parent’s title is the literal brand name, never translated, because WordPress builds the screen ids (`bristlecone_page_…`) from it. `tests/MenuRegistrationTest.php` checks the guard, the icon, and this priority.
 
 The public plugin page is `https://bristleconeit.com/bristlecone-markdown`. Copy and standards notes for that page live in `docs/plugin-home.md` (not shipped in the WordPress.org zip).
 
@@ -52,7 +64,7 @@ Footnote IDs are namespaced as `bristlecone-markdown-fn-{postId}-…` so archive
 
 iA Writer Content Blocks transclude files from a local library WordPress cannot access. Compile the document in iA Writer (or publish the already-expanded Markdown) rather than expecting WordPress to resolve those paths.
 
-## Release zip
+## Release Zip
 
 Build a production zip (single root folder `bristlecone-markdown`, Composer `--no-dev`):
 
@@ -60,4 +72,14 @@ Build a production zip (single root folder `bristlecone-markdown`, Composer `--n
 composer release
 ```
 
-The zip is written to `dist/bristlecone-markdown-{version}.zip`, using the version in the plugin header. Upload that file at [Add Your Plugin](https://wordpress.org/plugins/developers/add/). After approval, tag updates go through WordPress.org SVN; this GitHub repository stays the development tree.
+The zip is written to `dist/bristlecone-markdown-{version}.zip`. The build refuses to run unless the plugin header, `BRISTLECONE_MARKDOWN_VERSION`, the `Stable tag` in `readme.txt`, the changelog, and the upgrade notice all name the same version, and it packages only files Git tracks, so untracked files never ship.
+
+## Release Procedure
+
+GitHub is the development tree; WordPress.org SVN is what sites install from. A release is:
+
+1. A pull request that bumps the version everywhere at once (plugin header, `BRISTLECONE_MARKDOWN_VERSION`, `Stable tag`, changelog, and upgrade notice) and passes CI. Run `composer make-pot` in that pull request (and in any pull request that changes a translatable string); CI fails when `languages/bristlecone-markdown.pot` no longer matches the source.
+2. After it merges, a `vA.B.C` tag on the merge commit and `composer release` from that commit.
+3. The zip’s contents committed to SVN `trunk` and copied to `tags/A.B.C` by the WordPress.org account holder, the same day.
+
+The weekly **WordPress.org Listing** workflow (`.github/workflows/listing.yml`) compares the version WordPress.org serves with the plugin header on `main` and fails when they differ, so a missed SVN step shows up within a week.

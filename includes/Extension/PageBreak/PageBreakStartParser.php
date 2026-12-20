@@ -1,4 +1,9 @@
 <?php
+/**
+ * PageBreakStartParser.
+ *
+ * @package BristleconeMarkdown
+ */
 
 declare(strict_types=1);
 
@@ -9,14 +14,23 @@ use League\CommonMark\Parser\Block\BlockStartParserInterface;
 use League\CommonMark\Parser\Cursor;
 use League\CommonMark\Parser\MarkdownParserStateInterface;
 
+/**
+ * Starts a page break at a `+++` line.
+ */
 final class PageBreakStartParser implements BlockStartParserInterface {
 
-	public function tryStart( Cursor $cursor, MarkdownParserStateInterface $parserState ): ?BlockStart {
+	/**
+	 * Start a page break at a `+++` line.
+	 *
+	 * @param Cursor                       $cursor Line cursor.
+	 * @param MarkdownParserStateInterface $parser_state Block parsing state.
+	 */
+	public function tryStart( Cursor $cursor, MarkdownParserStateInterface $parser_state ): ?BlockStart {
 		if ( $cursor->isIndented() ) {
 			return BlockStart::none();
 		}
 
-		$paragraph = $parserState->getParagraphContent();
+		$paragraph = $parser_state->getParagraphContent();
 		if ( is_string( $paragraph ) && trim( $paragraph ) !== '' ) {
 			return BlockStart::none();
 		}

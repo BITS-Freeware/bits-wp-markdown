@@ -1,4 +1,9 @@
 <?php
+/**
+ * Built-in and custom Markdown block identifiers (WordPress-free).
+ *
+ * @package BristleconeMarkdown
+ */
 
 declare(strict_types=1);
 
@@ -19,6 +24,8 @@ final class BlockAliasRegistry {
 	public const ATTRIBUTE_PATTERN = '/^[A-Za-z_][A-Za-z0-9_-]*$/';
 
 	/**
+	 * Attributes tried, in order, when an alias names none.
+	 *
 	 * @return list<string>
 	 */
 	public static function fallback_attributes(): array {
@@ -26,6 +33,8 @@ final class BlockAliasRegistry {
 	}
 
 	/**
+	 * Block names this plugin registers itself, which can never be aliases.
+	 *
 	 * @return list<string>
 	 */
 	public static function own_block_names(): array {
@@ -36,6 +45,8 @@ final class BlockAliasRegistry {
 	}
 
 	/**
+	 * Aliases adopted without any setting (Jetpack and Simple Markdown).
+	 *
 	 * @return list<BlockAlias>
 	 */
 	public static function builtins(): array {
@@ -45,9 +56,14 @@ final class BlockAliasRegistry {
 		);
 	}
 
+	/**
+	 * A valid, lowercase block name, or null.
+	 *
+	 * @param string $name Block name.
+	 */
 	public static function sanitize_block_name( string $name ): ?string {
 		$name = strtolower( trim( $name ) );
-		if ( $name === '' || ! preg_match( self::NAME_PATTERN, $name ) ) {
+		if ( '' === $name || ! preg_match( self::NAME_PATTERN, $name ) ) {
 			return null;
 		}
 
@@ -58,9 +74,14 @@ final class BlockAliasRegistry {
 		return $name;
 	}
 
+	/**
+	 * A valid block attribute key, or null.
+	 *
+	 * @param string $key Key.
+	 */
 	public static function sanitize_attribute_key( string $key ): ?string {
 		$key = trim( $key );
-		if ( $key === '' || ! preg_match( self::ATTRIBUTE_PATTERN, $key ) ) {
+		if ( '' === $key || ! preg_match( self::ATTRIBUTE_PATTERN, $key ) ) {
 			return null;
 		}
 
@@ -68,13 +89,17 @@ final class BlockAliasRegistry {
 	}
 
 	/**
+	 * Parse the custom identifiers setting, one alias per line.
+	 *
+	 * @param string $text Text.
 	 * @return list<BlockAlias>
 	 */
 	public static function parse_custom_text( string $text ): array {
 		$aliases = array();
 		$seen    = array();
 
-		foreach ( preg_split( '/\R/', $text ) ?: array() as $line ) {
+		$lines = preg_split( '/\R/', $text );
+		foreach ( is_array( $lines ) ? $lines : array() as $line ) {
 			$alias = self::parse_custom_line( (string) $line );
 			if ( null === $alias || isset( $seen[ $alias->name ] ) ) {
 				continue;
@@ -86,9 +111,14 @@ final class BlockAliasRegistry {
 		return $aliases;
 	}
 
+	/**
+	 * Parse one `namespace/block-name|attribute` line.
+	 *
+	 * @param string $line One line.
+	 */
 	public static function parse_custom_line( string $line ): ?BlockAlias {
 		$line = trim( $line );
-		if ( $line === '' || str_starts_with( $line, '#' ) ) {
+		if ( '' === $line || str_starts_with( $line, '#' ) ) {
 			return null;
 		}
 
@@ -109,7 +139,9 @@ final class BlockAliasRegistry {
 	}
 
 	/**
-	 * @param list<BlockAlias> $aliases
+	 * Write aliases back as settings text, one per line.
+	 *
+	 * @param list<BlockAlias> $aliases Adopted block aliases.
 	 */
 	public static function format_lines( array $aliases ): string {
 		$lines = array();
@@ -126,8 +158,9 @@ final class BlockAliasRegistry {
 	 * Skips names already registered by another plugin, and jetpack/markdown while
 	 * that Jetpack module is still converting content. Does not include scanner hits.
 	 *
-	 * @param list<BlockAlias>         $custom
-	 * @param callable(string): bool $is_registered
+	 * @param list<BlockAlias> $custom Custom.
+	 * @param callable         $is_registered Is registered.
+	 * @param bool             $jetpack_markdown_active Jetpack markdown active.
 	 * @return list<BlockAlias>
 	 */
 	public static function aliases_to_adopt( array $custom, callable $is_registered, bool $jetpack_markdown_active ): array {
@@ -159,7 +192,9 @@ final class BlockAliasRegistry {
 	}
 
 	/**
-	 * @param list<BlockAlias> $aliases
+	 * Key a list of aliases by block name.
+	 *
+	 * @param list<BlockAlias> $aliases Adopted block aliases.
 	 * @return array<string, BlockAlias>
 	 */
 	public static function index_by_name( array $aliases ): array {
@@ -172,7 +207,9 @@ final class BlockAliasRegistry {
 	}
 
 	/**
-	 * @param list<BlockAlias> $aliases
+	 * The block names of a list of aliases.
+	 *
+	 * @param list<BlockAlias> $aliases Adopted block aliases.
 	 * @return list<string>
 	 */
 	public static function names( array $aliases ): array {

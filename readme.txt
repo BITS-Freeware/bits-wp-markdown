@@ -2,9 +2,9 @@
 Contributors: bristleconeit
 Tags: markdown, editor, writing, comments, gutenberg
 Requires at least: 6.4
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 1.6.0
+Stable tag: 1.6.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -14,14 +14,14 @@ Write in Markdown without Jetpack. Block editor, Classic Editor, comments, and i
 
 Bristlecone Markdown lets you write WordPress content in Markdown and keep the source for later edits. It is a self-contained replacement for Jetpack’s Markdown features, and its syntax is aligned with zFolio. It also reads the iA Writer Markdown extras listed below, including posts published from iA Writer.
 
-The plugin is developed by [Bristlecone IT Services](https://bristleconeit.com). Plugin homepage: [bristleconeit.com/bristlecone-markdown](https://bristleconeit.com/bristlecone-markdown). Source and issues are on [GitHub](https://github.com/Zyniker13/bits-wp-markdown).
+The plugin is developed by [Bristlecone IT Services](https://bristleconeit.com). Plugin homepage: [bristleconeit.com/bristlecone-markdown](https://bristleconeit.com/bristlecone-markdown). Source and issues are on [GitHub](https://github.com/BITS-Freeware/bits-wp-markdown).
 
-= Writing surfaces =
+= Writing Surfaces =
 
 * **Markdown block** in the block editor, with a typography-first empty state, source, and preview. Pressing Return in a list starts the next bullet or number; pressing it again on an empty item ends the list
 * **Optional Markdown-first editor** (off by default): new posts start with a Markdown block, and new blocks prefer Markdown instead of a paragraph
 * **Whole-document Markdown** for the Classic Editor, the REST API, and iA Writer’s Publish command. The Classic Editor’s text box continues lists on Return, the same as the Markdown block
-* **Comment Markdown**, enabled separately
+* **Comment Markdown**, enabled separately. Comments get the basic syntax only: no front matter, `[%key]` interpolation, `{.class #id}` attributes, heading anchors, or table of contents, and no ids, classes, or roles except the ones footnotes need. Pingbacks and trackbacks are left as they arrive.
 
 HTML is stored in `post_content` (and in the block’s saved markup). The Markdown source is kept in `post_content_filtered` for document-mode posts, so the site still displays if you deactivate the plugin.
 
@@ -51,7 +51,7 @@ If Jetpack Markdown is still active, Bristlecone Markdown **does not** convert p
 
 When that module is off, existing `jetpack/markdown` Gutenberg blocks stay editable (they are not treated as missing blocks). Saving a post rewrites them to `bristlecone/markdown`. The inserter still offers only the Bristlecone Markdown block. An optional Tools converter can rewrite every matching post at once; it is off by default and requires Bristlecone → Markdown → “Enable Jetpack Markdown block converter under Tools”, then Tools → Bristlecone Markdown Converter, then a confirmation checkbox.
 
-= Other Markdown blocks =
+= Other Markdown Blocks =
 
 This plugin does **not** replace every Markdown plugin. It can adopt a few Gutenberg block names so existing posts stay editable:
 
@@ -66,10 +66,21 @@ In iA Writer you can publish drafts to WordPress 5.6+ over the REST API as Markd
 
 YAML keys such as `title`, `excerpt`, `tags`, `categories`, and `slug` are mapped onto the WordPress post when present. If `title` is applied to an auto-draft and `slug` is omitted, the permalink is generated from the title. Other keys are stored and available for `[%key]` interpolation.
 
-= Intentionally not converted =
+= Intentionally Not Converted =
 
 * **Task lists** (`- [ ]`) — local writing aid; skip on publish
 * **Content Blocks / file transclusion** — these depend on iA Writer’s local library. WordPress cannot see that library. Compile or export the transcluded document in iA Writer before publishing.
+
+= Shortcodes, Embeds, and HTML =
+
+Whole-document Markdown converts every Classic Editor, REST API, and iA Writer save of an enabled post type, whether or not the post was written in Markdown. On those posts:
+
+* Registered shortcodes, such as galleries, captions, embeds, and forms, are kept exactly as written, including quoted attributes and any content they enclose. A shortcode shown in code is displayed, not run.
+* A web address alone in its own paragraph stays plain text, so WordPress can embed it (YouTube and other oEmbed providers) or link it.
+* Inline HTML such as `<video>`, `<details>`, and `<!--more-->` passes through. The tags `script`, `style`, `iframe`, `form`, `input`, `button`, `select`, `option`, `object`, `embed`, `link`, `meta`, `base`, `title`, `textarea`, `xmp`, `noembed`, `noframes`, and `plaintext` are shown as text for every user, administrators included. Use a shortcode or a web address on its own line to embed media.
+* To keep a post type's posts as plain HTML, turn whole-document Markdown off for it under Bristlecone → Markdown.
+
+Headings get ids for anchors. A heading whose id would match one that themes use for their own anchors, such as `comments`, `respond`, or `content`, gets a number added (`comments-1`), and an explicit `{#id}` is kept as written.
 
 = Footnotes =
 
@@ -105,6 +116,10 @@ When Jetpack Markdown is off, existing `jetpack/markdown` blocks open in the edi
 
 `simple-markdown/markdown-block` is treated like Jetpack when that plugin is not registering the block (`content` maps to Bristlecone `markdown`). You can list other block names under Bristlecone → Markdown (Advanced). The Tools scanner can find unregistered blocks whose names contain “markdown”; you choose which to convert. This is compatibility for leftover Gutenberg markup, not a replacement for those plugins.
 
+= What does deleting the plugin remove? =
+
+Its settings, notices, cached block output, and the markers it adds to posts and comments, on every site of a network. Posts and comments keep their HTML and still display. Jetpack’s own Markdown markers are left alone.
+
 = Does this phone home? =
 
 No. KaTeX and the highlighter are bundled. There is no tracking and no remote conversion API.
@@ -120,6 +135,25 @@ New previews and new saves omit the permalink `#` glyph. HTML already stored in 
 3. A published Markdown post on the front end.
 
 == Changelog ==
+
+= 1.6.1 =
+* Fixed: shortcodes with quoted attributes, such as galleries, captions, and forms, no longer break when a whole-document post is saved. Posts saved by earlier versions are repaired once, in the background, from their Markdown source.
+* Fixed: a web address alone in its own paragraph embeds again (YouTube and other oEmbed providers). Affected posts are repaired by the same background pass.
+* Fixed: prices such as `$5-$10` and `$5/$10` are no longer read as math.
+* Fixed: comments can no longer set ids, classes, or roles that collide with the theme, and keep WordPress’s usual comment tags (`b`, `i`, `abbr`, `q`, `s`, and others). The wider comment allowlist now applies only while a Markdown comment is saved, and not at all when comment Markdown is off.
+* Fixed: comments no longer lose an opening `---` block to front matter, pingbacks and trackbacks are no longer converted, and comments posted through the REST API no longer get extra paragraph breaks.
+* Fixed: a heading that would take a theme’s anchor, such as “Comments” (`#comments`), gets a numbered id instead.
+* Fixed: front matter creates categories only for users allowed to manage categories, assigns terms only for users allowed to assign them, and sets the slug only when the front matter’s slug changes.
+* Fixed: front matter from one post can no longer reach another post after a failed or nested save.
+* Fixed: posts that remove `wpautop` themselves keep it removed, and other content on the page keeps it.
+* Fixed: math and code-highlighting assets load for every post on archive and home pages, and no longer load for posts that only mention two prices. The front-end stylesheet loads once.
+* Fixed: in the block editor, a slow preview can no longer overwrite a newer one, opening a post no longer adds an undo step, and images whose alt text or address contains brackets, parentheses, or spaces insert correctly.
+* Fixed: saving settings under Bristlecone → Markdown shows “Settings saved.”
+* Fixed: deleting the plugin cleans up every site of a network, including post and comment markers and cached data.
+* Improved: Markdown blocks are cached after their first render, the preview refuses sources over 2 MB, and long posts with many blocks are scanned faster.
+* Changed: citation anchors use the `bristlecone-markdown-ref-` prefix. Links to the old `bits-ref-` anchors still work.
+* Changed: “References”, the heading permalink title, and the table of contents label are translatable.
+* Updated: the bundled Markdown parser (league/commonmark 2.10.15) and YAML parser (symfony/yaml 7.4.27).
 
 = 1.6.0 =
 * New: the Classic Editor's text box continues bullet and numbered lists on Return, the same as the Markdown block, for post types with whole-document Markdown. Undo works as usual.
@@ -141,7 +175,7 @@ New previews and new saves omit the permalink `#` glyph. HTML already stored in 
 * Security: updates the bundled YAML parser (symfony/yaml 7.4.23) to fix a slowdown that crafted front matter could cause.
 
 = 1.3.2 =
-* Runs on PHP 8.3, 8.4 and 8.5. The minimum PHP version is now 8.3 (was 8.4).
+* Runs on PHP 8.3, 8.4, and 8.5. The minimum PHP version is now 8.3 (was 8.4).
 
 = 1.3.1 =
 * Security: titles and excerpts set from YAML front matter are now saved as plain text, so markup in front matter cannot reach the page title or excerpt when another user saves the post.
@@ -181,6 +215,9 @@ New previews and new saves omit the permalink `#` glyph. HTML already stored in 
 * Jetpack Markdown coexistence: skip conversion while that module is active, then adopt existing Markdown posts.
 
 == Upgrade Notice ==
+
+= 1.6.1 =
+Fixes shortcodes and video embeds on posts saved with whole-document Markdown, and repairs affected posts in the background. Also tightens comment markup. Recommended for all sites.
 
 = 1.6.0 =
 The Classic Editor's text box now continues bullet and numbered lists when you press Return.

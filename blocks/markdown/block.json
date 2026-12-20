@@ -25,6 +25,6 @@
 		"anchor": true,
 		"className": true
 	},
-	"editorStyle": "file:../../assets/css/editor.css",
-	"style": "file:../../assets/css/frontend.css"
+	"editorStyle": "bristlecone-markdown-editor",
+	"style": "bristlecone-markdown"
 }

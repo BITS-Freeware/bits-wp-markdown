@@ -115,6 +115,19 @@
 		);
 	}
 
+	/**
+	 * Keep the next block change out of the undo history.
+	 *
+	 * Uses the block editor's unstable API where it exists (WordPress 6.4
+	 * through the current release); without it the change is an ordinary edit.
+	 */
+	function markNextChangeAsNotPersistent() {
+		var editor = wp.data && wp.data.dispatch( 'core/block-editor' );
+		if ( editor && typeof editor.__unstableMarkNextChangeAsNotPersistent === 'function' ) {
+			editor.__unstableMarkNextChangeAsNotPersistent();
+		}
+	}
+
 	function markdownEdit( props, options ) {
 		options = options || {};
 		var sourceKey = options.sourceKey || 'markdown';
@@ -132,6 +145,14 @@
 		var error = errorState[ 0 ];
 		var setError = errorState[ 1 ];
 		var timer = useRef( null );
+		var helpers = window.bristleconeMarkdownEditorHelpers;
+		var previewGate = useRef( null );
+		if ( ! previewGate.current ) {
+			previewGate.current = helpers.latestGate();
+		}
+		// The source as the block was loaded. A preview of it only refreshes the
+		// cached HTML, which must not add an undo step or a change to save.
+		var loadedSource = useRef( markdown );
 		var previewRef = useRef( null );
 		var sourceRef = useRef( null );
 		var pendingSelection = useRef( null );
@@ -209,6 +230,7 @@
 		);
 
 		function fetchPreview( source ) {
+			var token = previewGate.current.next();
 			apiFetch( {
 				path: '/bristlecone-markdown/v1/preview',
 				method: 'POST',
@@ -218,14 +240,23 @@
 				},
 			} )
 				.then( function ( response ) {
+					if ( ! previewGate.current.isLatest( token ) ) {
+						return;
+					}
 					var nextHtml = response.html || '';
 					setPreview( nextHtml );
 					setError( '' );
 					if ( persistHtml && nextHtml !== ( props.attributes.html || '' ) ) {
+						if ( source === loadedSource.current ) {
+							markNextChangeAsNotPersistent();
+						}
 						props.setAttributes( { html: nextHtml } );
 					}
 				} )
 				.catch( function () {
+					if ( ! previewGate.current.isLatest( token ) ) {
+						return;
+					}
 					setError(
 						__( 'Could not render a preview. The published output still uses the server parser.', 'bristlecone-markdown' )
 					);
@@ -275,8 +306,7 @@
 			if ( ! media || ! media.url ) {
 				return;
 			}
-			var alt = media.alt || media.title || '';
-			var snippet = '![' + alt + '](' + media.url + ')';
+			var snippet = helpers.imageMarkdown( media.alt || media.title || '', media.url );
 			var next = markdown ? markdown.replace( /\s*$/, '\n\n' ) + snippet + '\n' : snippet + '\n';
 			setSource( next );
 		}
@@ -432,9 +462,7 @@
 			nextAttrs.className = props.attributes.className;
 		}
 		var next = wp.blocks.createBlock( 'bristlecone/markdown', nextAttrs );
-		if ( typeof editor.__unstableMarkNextChangeAsNotPersistent === 'function' ) {
-			editor.__unstableMarkNextChangeAsNotPersistent();
-		}
+		markNextChangeAsNotPersistent();
 		editor.replaceBlock( props.clientId, next );
 		return true;
 	}

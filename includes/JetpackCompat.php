@@ -1,4 +1,9 @@
 <?php
+/**
+ * Jetpack Markdown coexistence: warn, optionally disable the Jetpack module, adopt existing posts.
+ *
+ * @package BristleconeMarkdown
+ */
 
 declare(strict_types=1);
 
@@ -9,17 +14,31 @@ namespace Bristlecone\Markdown;
  */
 final class JetpackCompat {
 
+	/**
+	 * Shared instance.
+	 *
+	 * @var self|null
+	 */
 	private static ?self $instance = null;
 
+	/**
+	 * Shared instance.
+	 */
 	public static function instance(): self {
 		return self::$instance ??= new self();
 	}
 
+	/**
+	 * Hook the Jetpack notice and its disable action.
+	 */
 	public function register(): void {
 		add_action( 'admin_init', array( $this, 'handle_disable_module' ) );
 		add_action( 'admin_notices', array( $this, 'maybe_notice' ) );
 	}
 
+	/**
+	 * Whether Jetpack's Markdown module is active.
+	 */
 	public function is_jetpack_markdown_active(): bool {
 		if ( ! class_exists( '\Jetpack' ) ) {
 			return false;
@@ -32,6 +51,9 @@ final class JetpackCompat {
 		return false;
 	}
 
+	/**
+	 * Turn off Jetpack's Markdown module from the notice.
+	 */
 	public function handle_disable_module(): void {
 		$requested = isset( $_GET['bristlecone_markdown_disable_jetpack'] )
 			? sanitize_text_field( wp_unslash( $_GET['bristlecone_markdown_disable_jetpack'] ) )
@@ -56,6 +78,9 @@ final class JetpackCompat {
 		exit;
 	}
 
+	/**
+	 * Show the Jetpack notice on the plugin's screens.
+	 */
 	public function maybe_notice(): void {
 		if ( ! current_user_can( 'manage_options' ) || ! Plugin::is_plugin_admin_screen() ) {
 			return;
@@ -73,6 +98,9 @@ final class JetpackCompat {
 		$this->render_jetpack_warning();
 	}
 
+	/**
+	 * Print the Jetpack status on the settings page.
+	 */
 	public function render_settings_notice(): void {
 		$notice_key = 'bristlecone_markdown_jetpack_disabled_' . get_current_user_id();
 		if ( get_transient( $notice_key ) ) {
@@ -87,6 +115,9 @@ final class JetpackCompat {
 		}
 	}
 
+	/**
+	 * Print the notice that Jetpack Markdown is still active.
+	 */
 	private function render_jetpack_warning(): void {
 		if ( ! $this->is_jetpack_markdown_active() ) {
 			return;

@@ -1,4 +1,9 @@
 <?php
+/**
+ * Extras aligned with iA Writer that are not provided by league/commonmark core extensions.
+ *
+ * @package BristleconeMarkdown
+ */
 
 declare(strict_types=1);
 
@@ -27,12 +32,23 @@ use League\CommonMark\Event\DocumentParsedEvent;
 use League\CommonMark\Extension\ExtensionInterface;
 
 /**
- * iA Writer-aligned extras not provided by league/commonmark core extensions.
+ * Extras aligned with iA Writer that are not provided by league/commonmark core extensions.
  */
 final class MarkdownExtension implements ExtensionInterface {
 
-	public function __construct( private bool $math = true ) {}
+	/**
+	 * Choose which optional syntax to enable.
+	 *
+	 * @param bool $math Whether math syntax is enabled.
+	 * @param bool $headings Whether heading ids are kept.
+	 */
+	public function __construct( private bool $math = true, private bool $headings = true ) {}
 
+	/**
+	 * Add the zFolio and iA Writer syntax to a CommonMark environment.
+	 *
+	 * @param EnvironmentBuilderInterface $environment CommonMark environment.
+	 */
 	public function register( EnvironmentBuilderInterface $environment ): void {
 		$environment->addBlockStartParser( new PageBreakStartParser(), 80 );
 		$environment->addBlockStartParser( new WriterCommentStartParser(), 79 );
@@ -51,8 +67,10 @@ final class MarkdownExtension implements ExtensionInterface {
 		$environment->addRenderer( Superscript::class, new SupSubRenderer( 'sup' ) );
 		$environment->addRenderer( Subscript::class, new SupSubRenderer( 'sub' ) );
 
-		$ids = new HeadingIdProcessor();
-		$environment->addEventListener( DocumentParsedEvent::class, array( $ids, 'stash' ), -90 );
-		$environment->addEventListener( DocumentParsedEvent::class, array( $ids, 'restore' ), -125 );
+		if ( $this->headings ) {
+			$ids = new HeadingIdProcessor();
+			$environment->addEventListener( DocumentParsedEvent::class, array( $ids, 'stash' ), -90 );
+			$environment->addEventListener( DocumentParsedEvent::class, array( $ids, 'restore' ), -125 );
+		}
 	}
 }

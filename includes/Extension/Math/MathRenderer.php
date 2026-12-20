@@ -1,4 +1,9 @@
 <?php
+/**
+ * MathRenderer.
+ *
+ * @package BristleconeMarkdown
+ */
 
 declare(strict_types=1);
 
@@ -10,9 +15,18 @@ use League\CommonMark\Renderer\NodeRendererInterface;
 use League\CommonMark\Util\HtmlElement;
 use League\CommonMark\Util\Xml;
 
+/**
+ * Renders math for KaTeX to fill in on the page.
+ */
 final class MathRenderer implements NodeRendererInterface {
 
-	public function render( Node $node, ChildNodeRendererInterface $childRenderer ): \Stringable {
+	/**
+	 * Render math as a span or div that KaTeX fills in.
+	 *
+	 * @param Node                       $node Node to render.
+	 * @param ChildNodeRendererInterface $child_renderer Renders child nodes.
+	 */
+	public function render( Node $node, ChildNodeRendererInterface $child_renderer ): \Stringable {
 		$display = $node instanceof MathBlock;
 		$literal = '';
 		if ( $node instanceof MathBlock || $node instanceof MathInline ) {

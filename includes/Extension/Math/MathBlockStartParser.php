@@ -1,4 +1,9 @@
 <?php
+/**
+ * MathBlockStartParser.
+ *
+ * @package BristleconeMarkdown
+ */
 
 declare(strict_types=1);
 
@@ -9,9 +14,18 @@ use League\CommonMark\Parser\Block\BlockStartParserInterface;
 use League\CommonMark\Parser\Cursor;
 use League\CommonMark\Parser\MarkdownParserStateInterface;
 
+/**
+ * Starts display math at a `$$` line.
+ */
 final class MathBlockStartParser implements BlockStartParserInterface {
 
-	public function tryStart( Cursor $cursor, MarkdownParserStateInterface $parserState ): ?BlockStart {
+	/**
+	 * Start display math at a line that opens with `$$`.
+	 *
+	 * @param Cursor                       $cursor Line cursor.
+	 * @param MarkdownParserStateInterface $parser_state Block parsing state.
+	 */
+	public function tryStart( Cursor $cursor, MarkdownParserStateInterface $parser_state ): ?BlockStart {
 		if ( $cursor->isIndented() ) {
 			return BlockStart::none();
 		}

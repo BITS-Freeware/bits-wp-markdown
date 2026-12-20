@@ -29,7 +29,7 @@
 
 .bristlecone-markdown-toc::before,
 .bits-markdown-toc::before {
-	content: "Contents";
+	/* The translated label is added inline (Assets::toc_title_css()). */
 	display: block;
 	font-weight: 600;
 	margin-bottom: 0.5em;

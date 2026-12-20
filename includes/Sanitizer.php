@@ -1,4 +1,9 @@
 <?php
+/**
+ * HTML sanitization for posts (safe subset) and comments (strict).
+ *
+ * @package BristleconeMarkdown
+ */
 
 declare(strict_types=1);
 
@@ -9,6 +14,39 @@ namespace Bristlecone\Markdown;
  */
 final class Sanitizer {
 
+	/**
+	 * Prefix of every id the parser generates in a comment (footnotes, citations).
+	 */
+	public const ID_PREFIX = 'bristlecone-markdown-';
+
+	/**
+	 * WordPress core's default comment tags ($allowedtags in kses.php).
+	 */
+	private const CORE_COMMENT_TAGS = array(
+		'a'          => array(
+			'href'  => true,
+			'title' => true,
+		),
+		'abbr'       => array( 'title' => true ),
+		'acronym'    => array( 'title' => true ),
+		'b'          => array(),
+		'blockquote' => array( 'cite' => true ),
+		'cite'       => array(),
+		'code'       => array(),
+		'del'        => array( 'datetime' => true ),
+		'em'         => array(),
+		'i'          => array(),
+		'q'          => array( 'cite' => true ),
+		's'          => array(),
+		'strike'     => array(),
+		'strong'     => array(),
+	);
+
+	/**
+	 * Sanitize post HTML with the Markdown allowlist.
+	 *
+	 * @param string $html HTML.
+	 */
 	public function sanitize_post( string $html ): string {
 		if ( function_exists( 'wp_kses' ) ) {
 			return wp_kses( $html, $this->expand_allowed_html( $this->base_post_allowed_html() ) );
@@ -17,14 +55,43 @@ final class Sanitizer {
 		return $html;
 	}
 
+	/**
+	 * Sanitize comment HTML with the comment allowlist.
+	 *
+	 * @param string $html HTML.
+	 */
 	public function sanitize_comment( string $html ): string {
 		if ( function_exists( 'wp_kses' ) ) {
-			return wp_kses( $html, $this->comment_allowed_html() );
+			$html = wp_kses( $html, $this->comment_allowed_html() );
+		} else {
+			$html = strip_tags( $html, '<' . implode( '><', array_keys( $this->comment_allowed_html() ) ) . '>' );
 		}
 
-		return strip_tags(
-			$html,
-			'<a><p><br><em><strong><code><pre><blockquote><ul><ol><li><h1><h2><h3><h4><h5><h6><hr><del><mark><sup><sub><table><thead><tbody><tr><th><td><cite>'
+		return self::strip_foreign_ids( $html );
+	}
+
+	/**
+	 * Drop every id that this plugin did not generate.
+	 *
+	 * Comment footnotes and citations need their prefixed ids. Any other id, such
+	 * as id="respond" typed by a visitor, could take over a theme's anchor.
+	 *
+	 * @param string $html HTML.
+	 */
+	public static function strip_foreign_ids( string $html ): string {
+		return (string) preg_replace_callback(
+			'/<[a-z][a-z0-9]*\b[^>]*>/i',
+			static function ( array $tag ): string {
+				return (string) preg_replace_callback(
+					'/\s+id\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+))/i',
+					static function ( array $attr ): string {
+						$value = (string) ( $attr[1] ?? '' ) . (string) ( $attr[2] ?? '' ) . (string) ( $attr[3] ?? '' );
+						return str_starts_with( $value, self::ID_PREFIX ) ? $attr[0] : '';
+					},
+					$tag[0]
+				);
+			},
+			$html
 		);
 	}
 
@@ -33,7 +100,7 @@ final class Sanitizer {
 	 *
 	 * This must not call wp_kses_allowed_html(), which would recurse through Storage::allow_html().
 	 *
-	 * @param array<string, mixed> $allowed
+	 * @param array $allowed Allowed tags and attributes.
 	 * @return array<string, mixed>
 	 */
 	public function expand_allowed_html( array $allowed ): array {
@@ -79,6 +146,8 @@ final class Sanitizer {
 	}
 
 	/**
+	 * Core's post allowlist with the Markdown additions.
+	 *
 	 * @return array<string, mixed>
 	 */
 	public function post_allowed_html(): array {
@@ -86,6 +155,8 @@ final class Sanitizer {
 	}
 
 	/**
+	 * Core's post allowlist, read without this plugin's filter.
+	 *
 	 * @return array<string, mixed>
 	 */
 	private function base_post_allowed_html(): array {
@@ -103,45 +174,66 @@ final class Sanitizer {
 	}
 
 	/**
-	 * @return array<string, array<string, bool>>
+	 * Comment allowlist: core's comment tags plus the tags Markdown produces.
+	 *
+	 * No class, role, or style attributes, and ids only where footnotes and
+	 * citations need them (strip_foreign_ids() keeps only this plugin's ids).
+	 *
+	 * @param array|null $base Comment tags as filtered so far, or null for core's list.
+	 * @return array<string, mixed>
 	 */
-	public function comment_allowed_html(): array {
-		$attr = array(
-			'id'    => true,
-			'class' => true,
-			'role'  => true,
+	public function comment_allowed_html( ?array $base = null ): array {
+		$allowed = $base ?? ( isset( $GLOBALS['allowedtags'] ) && is_array( $GLOBALS['allowedtags'] ) ? $GLOBALS['allowedtags'] : self::CORE_COMMENT_TAGS );
+
+		$markdown = array(
+			'p'      => array(),
+			'br'     => array(),
+			'pre'    => array(),
+			'ul'     => array(),
+			'ol'     => array( 'start' => true ),
+			'li'     => array( 'id' => true ),
+			'h1'     => array(),
+			'h2'     => array(),
+			'h3'     => array(),
+			'h4'     => array(),
+			'h5'     => array(),
+			'h6'     => array(),
+			'hr'     => array(),
+			'mark'   => array(),
+			'sup'    => array( 'id' => true ),
+			'sub'    => array(),
+			'dl'     => array(),
+			'dt'     => array(),
+			'dd'     => array(),
+			'table'  => array(),
+			'thead'  => array(),
+			'tbody'  => array(),
+			'tr'     => array(),
+			'th'     => array(
+				'align'   => true,
+				'colspan' => true,
+			),
+			'td'     => array(
+				'align'   => true,
+				'colspan' => true,
+			),
+			'a'      => array(
+				'href'  => true,
+				'title' => true,
+				'rel'   => true,
+			),
+			'cite'   => array(),
+			'code'   => array(),
+			'em'     => array(),
+			'strong' => array(),
+			'del'    => array( 'datetime' => true ),
 		);
 
-		return array(
-			'a'          => array_merge( $attr, array( 'href' => true, 'rel' => true, 'title' => true ) ),
-			'p'          => $attr,
-			'br'         => array(),
-			'em'         => $attr,
-			'strong'     => $attr,
-			'code'       => $attr,
-			'pre'        => $attr,
-			'blockquote' => $attr,
-			'ul'         => $attr,
-			'ol'         => $attr,
-			'li'         => $attr,
-			'h1'         => $attr,
-			'h2'         => $attr,
-			'h3'         => $attr,
-			'h4'         => $attr,
-			'h5'         => $attr,
-			'h6'         => $attr,
-			'hr'         => $attr,
-			'del'        => $attr,
-			'mark'       => $attr,
-			'sup'        => $attr,
-			'sub'        => $attr,
-			'table'      => $attr,
-			'thead'      => $attr,
-			'tbody'      => $attr,
-			'tr'         => $attr,
-			'th'         => array_merge( $attr, array( 'align' => true, 'colspan' => true ) ),
-			'td'         => array_merge( $attr, array( 'align' => true, 'colspan' => true ) ),
-			'cite'       => $attr,
-		);
+		foreach ( $markdown as $tag => $attributes ) {
+			$existing        = isset( $allowed[ $tag ] ) && is_array( $allowed[ $tag ] ) ? $allowed[ $tag ] : array();
+			$allowed[ $tag ] = array_merge( $existing, $attributes );
+		}
+
+		return $allowed;
 	}
 }

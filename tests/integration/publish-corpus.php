@@ -222,7 +222,7 @@ function bits_spec_upsert_comment( int $post_id, string $key, string $content ):
 			'comment_post_ID'      => $post_id,
 			'comment_content'      => $content,
 			'comment_author'       => 'Spec Bot',
-			'comment_author_email' => 'spec@bristleconeit.com',
+			'comment_author_email' => 'spec@example.com',
 			'comment_author_url'   => 'https://bristleconeit.com',
 			'comment_approved'     => 1,
 		),

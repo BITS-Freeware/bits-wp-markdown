@@ -1,4 +1,9 @@
 <?php
+/**
+ * SuperscriptParser.
+ *
+ * @package BristleconeMarkdown
+ */
 
 declare(strict_types=1);
 
@@ -8,21 +13,32 @@ use League\CommonMark\Parser\Inline\InlineParserInterface;
 use League\CommonMark\Parser\Inline\InlineParserMatch;
 use League\CommonMark\Parser\InlineParserContext;
 
+/**
+ * Parses superscripts.
+ */
 final class SuperscriptParser implements InlineParserInterface {
 
+	/**
+	 * Match a caret.
+	 */
 	public function getMatchDefinition(): InlineParserMatch {
 		return InlineParserMatch::string( '^' )->caseSensitive();
 	}
 
-	public function parse( InlineParserContext $inlineContext ): bool {
-		$cursor = $inlineContext->getCursor();
+	/**
+	 * Parse `x^2` and `y^(a+b)^` as superscripts.
+	 *
+	 * @param InlineParserContext $inline_context Inline parsing state.
+	 */
+	public function parse( InlineParserContext $inline_context ): bool {
+		$cursor = $inline_context->getCursor();
 
 		if ( $cursor->peek() === '[' ) {
 			return false;
 		}
 
 		$matched = $cursor->match( '/^\^(?:([A-Za-z0-9]+(?!\^))|\(([^)]+)\)\^)/' );
-		if ( $matched === null ) {
+		if ( null === $matched ) {
 			return false;
 		}
 
@@ -32,7 +48,7 @@ final class SuperscriptParser implements InlineParserInterface {
 			$literal = substr( $matched, 1 );
 		}
 
-		$inlineContext->getContainer()->appendChild( new Superscript( $literal ) );
+		$inline_context->getContainer()->appendChild( new Superscript( $literal ) );
 
 		return true;
 	}

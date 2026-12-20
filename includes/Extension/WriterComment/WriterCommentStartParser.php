@@ -1,4 +1,9 @@
 <?php
+/**
+ * Unpublished comments in the iA Writer style: a line beginning with //.
+ *
+ * @package BristleconeMarkdown
+ */
 
 declare(strict_types=1);
 
@@ -10,11 +15,17 @@ use League\CommonMark\Parser\Cursor;
 use League\CommonMark\Parser\MarkdownParserStateInterface;
 
 /**
- * iA Writer unpublished comments: a line beginning with //.
+ * Unpublished comments in the iA Writer style: a line beginning with //.
  */
 final class WriterCommentStartParser implements BlockStartParserInterface {
 
-	public function tryStart( Cursor $cursor, MarkdownParserStateInterface $parserState ): ?BlockStart {
+	/**
+	 * Start an unpublished comment at a `//` line.
+	 *
+	 * @param Cursor                       $cursor Line cursor.
+	 * @param MarkdownParserStateInterface $parser_state Block parsing state.
+	 */
+	public function tryStart( Cursor $cursor, MarkdownParserStateInterface $parser_state ): ?BlockStart {
 		if ( $cursor->isIndented() ) {
 			return BlockStart::none();
 		}

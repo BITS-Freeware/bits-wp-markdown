@@ -85,6 +85,56 @@ namespace Bristlecone\Markdown\Tests {
 			);
 		}
 
+		/**
+		 * Every Bristlecone plugin draws the same "B". The hash is of the SVG
+		 * markup before base64 encoding, and is the same in each plugin's test.
+		 */
+		public function test_icon_matches_the_shared_bristlecone_icon(): void {
+			Settings::instance()->register_menu();
+
+			$icon = (string) $GLOBALS['bristlecone_markdown_test_menu']['menu'][0]['icon_url'];
+			$svg  = (string) base64_decode( substr( $icon, strlen( 'data:image/svg+xml;base64,' ) ), true );
+
+			$this->assertSame( '29be449f36db2b960e836b24c0c12a450e4d381b8812386be6d9ee1599c17635', hash( 'sha256', $svg ) );
+		}
+
+		/**
+		 * The parent's titles stay the literal brand name, so the screen id prefix
+		 * (bristlecone_page_) never depends on a translation.
+		 */
+		public function test_parent_titles_are_not_translated(): void {
+			$settings = (string) file_get_contents( dirname( __DIR__ ) . '/includes/Settings.php' );
+
+			$this->assertStringNotContainsString( "__( 'Bristlecone', 'bristlecone-markdown' )", $settings );
+
+			Settings::instance()->register_menu();
+			$menu = $GLOBALS['bristlecone_markdown_test_menu']['menu'][0];
+			$this->assertSame( 'Bristlecone', $menu['page_title'] );
+			$this->assertSame( 'Bristlecone', $menu['menu_title'] );
+		}
+
+		/**
+		 * Admin Styles hooks admin_menu at 9, Markdown at 10, and zFolio Connector
+		 * at 11. The README records the same list.
+		 */
+		public function test_admin_menu_priority_is_recorded(): void {
+			$settings = (string) file_get_contents( dirname( __DIR__ ) . '/includes/Settings.php' );
+			$readme   = (string) file_get_contents( dirname( __DIR__ ) . '/README.md' );
+
+			$this->assertStringContainsString( "add_action( 'admin_menu', array( \$this, 'register_menu' ), 10 )", $settings );
+			$this->assertStringContainsString( '## Shared Bristlecone Menu', $readme );
+			$this->assertMatchesRegularExpression( '/\|\s*Bristlecone Admin Styles\s*\|\s*9\s*\|/', $readme );
+			$this->assertMatchesRegularExpression( '/\|\s*Bristlecone Markdown\s*\|\s*10\s*\|/', $readme );
+			$this->assertMatchesRegularExpression( '/\|\s*zFolio Connector\s*\|\s*11\s*\|/', $readme );
+		}
+
+		public function test_settings_page_shows_saved_notice(): void {
+			$settings = (string) file_get_contents( dirname( __DIR__ ) . '/includes/Settings.php' );
+
+			// WordPress prints "Settings saved." itself only on Settings screens.
+			$this->assertMatchesRegularExpression( "/<h1>.*?<\/h1>\s*<\?php settings_errors\(\); \?>/s", $settings );
+		}
+
 		public function test_attaches_to_existing_parent_without_duplicate(): void {
 			$GLOBALS['admin_page_hooks']['bristlecone'] = 'bristlecone';
 
