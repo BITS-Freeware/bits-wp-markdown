@@ -144,6 +144,39 @@ final class MarkdownBlockScannerTest extends TestCase {
 		$this->assertSame( 'source', $merged['acme/markdown']['suggested_attribute'] );
 	}
 
+	public function test_round_tripped_scan_results_keep_only_valid_names_keys_and_counts(): void {
+		$clean = MarkdownBlockScanner::sanitize_summaries(
+			array(
+				'acme/markdown'                  => array(
+					'count'               => '3',
+					'posts'               => 2,
+					'attributes'          => array(
+						'content'                 => '2',
+						'<script>alert(1)</script>' => 9,
+					),
+					'false_friend'        => true,
+					'suggested_attribute' => '<b>x</b>',
+				),
+				'<img src=x onerror=alert(1)>/x' => array( 'count' => 1 ),
+				'acme/not-a-row'                 => 'text',
+			)
+		);
+
+		$this->assertSame(
+			array(
+				'acme/markdown' => array(
+					'count'               => 3,
+					'posts'               => 2,
+					'attributes'          => array( 'content' => 2 ),
+					'false_friend'        => false,
+					'suggested_attribute' => 'content',
+				),
+			),
+			$clean
+		);
+		$this->assertSame( array(), MarkdownBlockScanner::sanitize_summaries( 'not json' ) );
+	}
+
 	private function simple_fixture(): string {
 		return (string) file_get_contents( dirname( __DIR__ ) . '/tests/fixtures/blocks/simple-markdown.html' );
 	}

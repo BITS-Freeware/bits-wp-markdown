@@ -1,4 +1,9 @@
 <?php
+/**
+ * Plugin settings stored in bristlecone_markdown_settings.
+ *
+ * @package BristleconeMarkdown
+ */
 
 declare(strict_types=1);
 
@@ -14,13 +19,23 @@ final class Settings {
 	public const PARENT_SLUG   = 'bristlecone';
 	public const PAGE_SLUG     = 'bristlecone-markdown';
 
+	/**
+	 * Shared instance.
+	 *
+	 * @var self|null
+	 */
 	private static ?self $instance = null;
 
+	/**
+	 * Shared instance.
+	 */
 	public static function instance(): self {
 		return self::$instance ??= new self();
 	}
 
 	/**
+	 * Every setting, with defaults filled in.
+	 *
 	 * @return array{
 	 *   post_types: array<string, bool>,
 	 *   comments: bool,
@@ -41,6 +56,8 @@ final class Settings {
 	}
 
 	/**
+	 * Default settings.
+	 *
 	 * @return array{
 	 *   post_types: array<string, bool>,
 	 *   comments: bool,
@@ -66,6 +83,9 @@ final class Settings {
 		);
 	}
 
+	/**
+	 * Store default settings, or migrate the legacy option, if none exist.
+	 */
 	public function ensure_defaults(): void {
 		if ( false !== get_option( self::OPTION, false ) ) {
 			return;
@@ -80,22 +100,37 @@ final class Settings {
 		add_option( self::OPTION, $this->defaults() );
 	}
 
+	/**
+	 * Whether comments are converted.
+	 */
 	public function comments_enabled(): bool {
 		return (bool) $this->all()['comments'];
 	}
 
+	/**
+	 * Whether fenced code is highlighted.
+	 */
 	public function highlighting_enabled(): bool {
 		return (bool) $this->all()['syntax_highlighting'];
 	}
 
+	/**
+	 * Whether math is rendered.
+	 */
 	public function math_enabled(): bool {
 		return (bool) $this->all()['math'];
 	}
 
+	/**
+	 * Whether new block-editor posts start with a Markdown block.
+	 */
 	public function default_to_markdown_enabled(): bool {
 		return ! empty( $this->all()['default_to_markdown'] );
 	}
 
+	/**
+	 * Whether the Tools converter is unlocked.
+	 */
 	public function jetpack_block_converter_enabled(): bool {
 		return ! empty( $this->all()['jetpack_block_converter'] );
 	}
@@ -107,17 +142,27 @@ final class Settings {
 		return $this->jetpack_block_converter_enabled();
 	}
 
+	/**
+	 * The custom identifiers setting as typed.
+	 */
 	public function custom_block_aliases_text(): string {
 		return (string) ( $this->all()['custom_block_aliases'] ?? '' );
 	}
 
 	/**
+	 * The custom identifiers setting as aliases.
+	 *
 	 * @return list<BlockAlias>
 	 */
 	public function custom_block_alias_objects(): array {
 		return BlockAliasRegistry::parse_custom_text( $this->custom_block_aliases_text() );
 	}
 
+	/**
+	 * Sanitize the custom identifiers setting.
+	 *
+	 * @param mixed $value Submitted value.
+	 */
 	public static function sanitize_custom_block_aliases( mixed $value ): string {
 		if ( ! is_string( $value ) ) {
 			return '';
@@ -129,7 +174,7 @@ final class Settings {
 	/**
 	 * Persist user-selected scanner identifiers. Regex hits are never added here.
 	 *
-	 * @param list<string> $lines
+	 * @param list<string> $lines Settings lines.
 	 */
 	public function append_custom_aliases( array $lines ): void {
 		$merged = $this->custom_block_alias_objects();
@@ -153,6 +198,8 @@ final class Settings {
 	}
 
 	/**
+	 * Post types with whole-document Markdown.
+	 *
 	 * @return list<string>
 	 */
 	public function enabled_post_types(): array {
@@ -165,10 +212,18 @@ final class Settings {
 		return $types;
 	}
 
+	/**
+	 * Whether a post type has whole-document Markdown.
+	 *
+	 * @param string $post_type Post type name.
+	 */
 	public function is_post_type_enabled( string $post_type ): bool {
 		return in_array( $post_type, $this->enabled_post_types(), true );
 	}
 
+	/**
+	 * Hook the setting, the menu, and the legacy redirect.
+	 */
 	public function register(): void {
 		add_action( 'admin_init', array( $this, 'register_setting' ) );
 		// Redirect old Settings bookmarks before WP 403s an unregistered options page.
@@ -191,6 +246,9 @@ final class Settings {
 		return self::PARENT_SLUG . '_page_' . self::PAGE_SLUG;
 	}
 
+	/**
+	 * Register the settings option.
+	 */
 	public function register_setting(): void {
 		register_setting(
 			'bristlecone_markdown',
@@ -215,9 +273,12 @@ final class Settings {
 		$created_parent = false;
 
 		if ( empty( $GLOBALS['admin_page_hooks'][ $parent_slug ] ) ) {
+			// The brand name is not translated: WordPress builds this menu's
+			// screen ids (bristlecone_page_…) from the title, and every
+			// Bristlecone plugin must get the same ones.
 			add_menu_page(
-				__( 'Bristlecone', 'bristlecone-markdown' ),
-				__( 'Bristlecone', 'bristlecone-markdown' ),
+				'Bristlecone',
+				'Bristlecone',
 				'manage_options',
 				$parent_slug,
 				// Page callbacks run after admin chrome is printed, so a
@@ -254,7 +315,7 @@ final class Settings {
 	private function menu_icon(): string {
 		$svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" aria-hidden="true"><path fill="black" fill-rule="evenodd" d="M3.75 2.25h7.4c2.72 0 4.7 1.52 4.7 3.92 0 1.42-.74 2.52-1.96 3.12 1.5.62 2.46 1.9 2.46 3.62 0 2.68-2.22 4.34-5.42 4.34H3.75V2.25Zm3.2 2.15v3.15h3.7c1.22 0 1.98-.64 1.98-1.6 0-.94-.76-1.55-1.98-1.55H6.95Zm0 5.3v3.9h4.15c1.42 0 2.28-.76 2.28-1.92 0-1.18-.86-1.98-2.28-1.98H6.95Z"/></svg>';
 
-		return 'data:image/svg+xml;base64,' . base64_encode( $svg );
+		return 'data:image/svg+xml;base64,' . base64_encode( $svg ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- WordPress requires a data URI for an SVG menu icon.
 	}
 
 	/**
@@ -284,7 +345,9 @@ final class Settings {
 	}
 
 	/**
-	 * @param mixed $value
+	 * Sanitize the settings form.
+	 *
+	 * @param mixed $value Submitted value.
 	 * @return array<string, mixed>
 	 */
 	public function sanitize( $value ): array {
@@ -299,7 +362,7 @@ final class Settings {
 		}
 
 		return array(
-			'post_types'              => $post_types !== array() ? $post_types : $defaults['post_types'],
+			'post_types'              => array() !== $post_types ? $post_types : $defaults['post_types'],
 			'comments'                => ! empty( $value['comments'] ),
 			'syntax_highlighting'     => ! empty( $value['syntax_highlighting'] ),
 			'math'                    => ! empty( $value['math'] ),
@@ -310,6 +373,8 @@ final class Settings {
 	}
 
 	/**
+	 * Public post types that can use Markdown.
+	 *
 	 * @return array<string, \WP_Post_Type>
 	 */
 	public function available_post_types(): array {
@@ -323,6 +388,9 @@ final class Settings {
 		return $types;
 	}
 
+	/**
+	 * Print the settings page.
+	 */
 	public function render_page(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
@@ -332,6 +400,7 @@ final class Settings {
 		?>
 		<div class="wrap">
 			<h1><?php echo esc_html__( 'Bristlecone Markdown', 'bristlecone-markdown' ); ?></h1>
+			<?php settings_errors(); ?>
 			<p><?php echo esc_html__( 'Write posts, pages, and comments in Markdown. Syntax is aligned with zFolio. HTML is stored on save so content still displays if the plugin is deactivated.', 'bristlecone-markdown' ); ?></p>
 
 			<?php JetpackCompat::instance()->render_settings_notice(); ?>

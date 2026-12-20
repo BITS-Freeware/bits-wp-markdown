@@ -1,4 +1,9 @@
 <?php
+/**
+ * Converts Markdown to HTML using a CommonMark environment with iA Writer-aligned extras.
+ *
+ * @package BristleconeMarkdown
+ */
 
 declare(strict_types=1);
 
@@ -6,7 +11,9 @@ namespace Bristlecone\Markdown;
 
 use Bristlecone\Markdown\Extension\MarkdownExtension;
 use Bristlecone\Markdown\Renderer\FencedCodeRenderer;
+use Bristlecone\Markdown\Extension\Autolink\BareUrlProcessor;
 use League\CommonMark\Environment\Environment;
+use League\CommonMark\Event\DocumentParsedEvent;
 use League\CommonMark\Extension\Attributes\AttributesExtension;
 use League\CommonMark\Extension\Autolink\AutolinkExtension;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
@@ -30,36 +37,74 @@ use League\CommonMark\MarkdownConverter;
  */
 final class Parser {
 
+	/**
+	 * Preprocessor for iA Writer syntax.
+	 *
+	 * @var Preprocessor
+	 */
 	private Preprocessor $preprocessor;
 
+	/**
+	 * Create a parser.
+	 *
+	 * @param Preprocessor|null $preprocessor Preprocessor to use.
+	 */
 	public function __construct( ?Preprocessor $preprocessor = null ) {
 		$this->preprocessor = $preprocessor ?? new Preprocessor();
 	}
 
 	/**
-	 * @param array{id?: string, highlight?: bool, math?: bool, interpolate?: bool} $context
+	 * Convert Markdown to HTML.
+	 *
+	 * Context keys:
+	 * - id: a per-document key that keeps footnote ids unique on archive pages.
+	 * - highlight, math: the site's syntax highlighting and math settings.
+	 * - interpolate: replace `[%key]` with front matter values.
+	 * - comment: a visitor's comment. No front matter, interpolation, `{.class #id}`
+	 *   attributes, heading ids, permalinks, table of contents, or shortcodes.
+	 * - shortcodes: keep registered shortcodes intact (default: on, except comments).
+	 * - embeds: leave a paragraph that is only a URL unlinked so WordPress can embed
+	 *   it. Only whole-document posts get WordPress's auto-embed pass.
+	 *
+	 * @param string $markdown Markdown source.
+	 * @param array  $context Conversion context.
 	 */
 	public function convert( string $markdown, array $context = array() ): ConversionResult {
-		$id = $this->sanitize_id( (string) ( $context['id'] ?? 'p' ) );
+		$id      = $this->sanitize_id( (string) ( $context['id'] ?? 'p' ) );
+		$comment = (bool) ( $context['comment'] ?? false );
 
 		$front_matter = array();
-		try {
-			$fm_parser = new FrontMatterParser( new SymfonyYamlFrontMatterParser() );
-			$parsed    = $fm_parser->parse( $markdown );
-			$raw_fm    = $parsed->getFrontMatter();
-			if ( is_array( $raw_fm ) ) {
-				$front_matter = $raw_fm;
+		if ( ! $comment ) {
+			try {
+				$fm_parser = new FrontMatterParser( new SymfonyYamlFrontMatterParser() );
+				$parsed    = $fm_parser->parse( $markdown );
+				$raw_fm    = $parsed->getFrontMatter();
+				if ( is_array( $raw_fm ) ) {
+					$front_matter = $raw_fm;
+				}
+				$markdown = $parsed->getContent();
+			} catch ( InvalidFrontMatterException ) {
+				// Keep the original document if YAML is not actually front matter.
+				$front_matter = array();
 			}
-			$markdown = $parsed->getContent();
-		} catch ( InvalidFrontMatterException ) {
-			// Keep the original document if YAML is not actually front matter.
 		}
 
-		if ( ( $context['interpolate'] ?? true ) && $front_matter !== array() ) {
+		if ( ! $comment && ( $context['interpolate'] ?? true ) && array() !== $front_matter ) {
 			$markdown = $this->interpolate( $markdown, $front_matter );
 		}
 
-		$preprocessed = $this->preprocessor->process( $markdown );
+		$guard = ( $context['shortcodes'] ?? ! $comment ) ? new ShortcodeGuard() : null;
+		if ( null !== $guard ) {
+			$markdown = $guard->protect( $markdown );
+		}
+
+		$preprocessed = $this->preprocessor->process(
+			$markdown,
+			array(
+				'heading_ids'      => ! $comment,
+				'references_title' => function_exists( '__' ) ? __( 'References', 'bristlecone-markdown' ) : 'References',
+			)
+		);
 		$markdown     = $preprocessed['markdown'];
 
 		$config = array(
@@ -75,7 +120,7 @@ final class Parser {
 				'apply_id_to_heading' => true,
 				'html_class'          => 'bristlecone-markdown-heading-permalink',
 				'symbol'              => '',
-				'title'               => 'Permalink',
+				'title'               => function_exists( '__' ) ? __( 'Permalink', 'bristlecone-markdown' ) : 'Permalink',
 				'aria_hidden'         => true,
 			),
 			'table_of_contents'   => array(
@@ -131,12 +176,20 @@ final class Parser {
 		$environment->addExtension( new StrikethroughExtension() );
 		$environment->addExtension( new TableExtension() );
 		$environment->addExtension( new HighlightExtension() );
-		$environment->addExtension( new AttributesExtension() );
 		$environment->addExtension( new DescriptionListExtension() );
 		$environment->addExtension( new FootnoteExtension() );
-		$environment->addExtension( new HeadingPermalinkExtension() );
-		$environment->addExtension( new TableOfContentsExtension() );
-		$environment->addExtension( new MarkdownExtension( (bool) ( $context['math'] ?? true ) ) );
+		if ( ! $comment ) {
+			// In comments these would let a visitor set ids and classes, such as
+			// id="respond", that collide with the theme's own anchors and styles.
+			$environment->addExtension( new AttributesExtension() );
+			$environment->addExtension( new HeadingPermalinkExtension() );
+			$environment->addExtension( new TableOfContentsExtension() );
+		}
+		$environment->addExtension( new MarkdownExtension( (bool) ( $context['math'] ?? true ), ! $comment ) );
+
+		if ( $context['embeds'] ?? false ) {
+			$environment->addEventListener( DocumentParsedEvent::class, array( new BareUrlProcessor(), 'unlink' ), -200 );
+		}
 
 		if ( $context['highlight'] ?? true ) {
 			$environment->addRenderer( FencedCode::class, new FencedCodeRenderer() );
@@ -144,6 +197,9 @@ final class Parser {
 
 		$converter = new MarkdownConverter( $environment );
 		$html      = trim( (string) $converter->convert( $markdown ) );
+		if ( null !== $guard ) {
+			$html = $guard->restore( $html );
+		}
 
 		return new ConversionResult(
 			$html,
@@ -154,7 +210,10 @@ final class Parser {
 	}
 
 	/**
-	 * @param array<string, mixed> $front_matter
+	 * Replace `[%key]` with front matter values.
+	 *
+	 * @param string $markdown Markdown source.
+	 * @param array  $front_matter Parsed front matter.
 	 */
 	public function interpolate( string $markdown, array $front_matter ): string {
 		$map = array();
@@ -175,8 +234,13 @@ final class Parser {
 		);
 	}
 
+	/**
+	 * A footnote id key with only safe characters.
+	 *
+	 * @param string $id Document key.
+	 */
 	private function sanitize_id( string $id ): string {
 		$clean = preg_replace( '/[^a-zA-Z0-9_-]/', '', $id ) ?? '';
-		return $clean !== '' ? $clean : 'p';
+		return '' !== $clean ? $clean : 'p';
 	}
 }

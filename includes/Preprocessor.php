@@ -1,4 +1,9 @@
 <?php
+/**
+ * Normalizes iA Writer-oriented Markdown before CommonMark parsing.
+ *
+ * @package BristleconeMarkdown
+ */
 
 declare(strict_types=1);
 
@@ -10,9 +15,47 @@ namespace Bristlecone\Markdown;
 final class Preprocessor {
 
 	/**
+	 * Ids that themes and WordPress use for their own anchors and landmarks.
+	 *
+	 * A heading such as "Comments" would otherwise get id="comments" and take
+	 * over the theme's "jump to comments" link, so these get a numeric suffix.
+	 * An explicit `{#id}` is kept as written.
+	 */
+	public const RESERVED_IDS = array(
+		'comments',
+		'comment',
+		'respond',
+		'reply-title',
+		'commentform',
+		'cancel-comment-reply-link',
+		'content',
+		'main',
+		'primary',
+		'secondary',
+		'page',
+		'masthead',
+		'colophon',
+		'header',
+		'footer',
+		'sidebar',
+		'site-navigation',
+		'site-header',
+		'site-footer',
+		'search',
+		'searchform',
+		'top',
+		'more',
+		'wpadminbar',
+	);
+
+	/**
+	 * Prepare iA Writer citations and heading references for CommonMark.
+	 *
+	 * @param string $markdown Markdown source.
+	 * @param array  $options Options.
 	 * @return array{markdown: string, citations: array<string, string>}
 	 */
-	public function process( string $markdown ): array {
+	public function process( string $markdown, array $options = array() ): array {
 		$citations = array();
 		$lines     = $this->split_lines( $markdown );
 		$in_fence  = false;
@@ -40,10 +83,12 @@ final class Preprocessor {
 
 		$body = implode( "\n", $kept );
 		$body = $this->rewrite_citations( $body, $citations );
-		$body = $this->inject_heading_references( $body );
+		if ( $options['heading_ids'] ?? true ) {
+			$body = $this->inject_heading_references( $body );
+		}
 
-		if ( $citations !== array() ) {
-			$body .= "\n\n" . $this->bibliography_html( $citations );
+		if ( array() !== $citations ) {
+			$body .= "\n\n" . $this->bibliography_html( $citations, (string) ( $options['references_title'] ?? 'References' ) );
 		}
 
 		return array(
@@ -53,10 +98,13 @@ final class Preprocessor {
 	}
 
 	/**
-	 * @param array<string, string> $citations
+	 * Turn citation references into links to the bibliography.
+	 *
+	 * @param string $markdown Markdown source.
+	 * @param array  $citations Citation keys and their text.
 	 */
 	private function rewrite_citations( string $markdown, array $citations ): string {
-		if ( $citations === array() ) {
+		if ( array() === $citations ) {
 			return $markdown;
 		}
 
@@ -72,7 +120,7 @@ final class Preprocessor {
 						}
 						$locator = trim( $match[1] );
 						$id      = self::citation_id( $key );
-						$label   = $locator !== '' ? $locator : $key;
+						$label   = '' !== $locator ? $locator : $key;
 						return '<cite class="bristlecone-markdown-citation"><a href="#' . $id . '">' . self::escape_html( $label ) . '</a></cite>';
 					},
 					$chunk
@@ -81,11 +129,16 @@ final class Preprocessor {
 		);
 	}
 
+	/**
+	 * Give every heading an id and make `[Heading][]` references resolve.
+	 *
+	 * @param string $markdown Markdown source.
+	 */
 	private function inject_heading_references( string $markdown ): string {
 		$lines    = $this->split_lines( $markdown );
 		$in_fence = false;
 		$fence    = '';
-		$used     = array();
+		$used     = array_fill_keys( self::RESERVED_IDS, 1 );
 		$refs     = array();
 		$out      = array();
 
@@ -120,7 +173,7 @@ final class Preprocessor {
 				}
 
 				$explicit_id = null;
-				if ( $attr !== '' && preg_match( '/#([^\s}.]+)/', $attr, $id_match ) ) {
+				if ( '' !== $attr && preg_match( '/#([^\s}.]+)/', $attr, $id_match ) ) {
 					$explicit_id = $id_match[1];
 				}
 
@@ -128,15 +181,15 @@ final class Preprocessor {
 				if ( is_string( $explicit_id ) ) {
 					$used[ $explicit_id ] = 1;
 				}
-				if ( $attr === '' ) {
+				if ( '' === $attr ) {
 					$attr = '{#' . $slug . '}';
 				}
 
 				$line = $hashes . ' ' . $rest . ' ' . $attr;
-				if ( $rest !== '' ) {
+				if ( '' !== $rest ) {
 					$refs[ $rest ] = $slug;
 				}
-				if ( is_string( $label ) && $label !== '' ) {
+				if ( is_string( $label ) && '' !== $label ) {
 					$refs[ $label ] = $slug;
 				}
 			}
@@ -145,7 +198,7 @@ final class Preprocessor {
 		}
 
 		$body = implode( "\n", $out );
-		if ( $refs === array() ) {
+		if ( array() === $refs ) {
 			return $body;
 		}
 
@@ -166,7 +219,7 @@ final class Preprocessor {
 			$existing[ $key ] = true;
 		}
 
-		if ( $appendix === array() ) {
+		if ( array() === $appendix ) {
 			return $body;
 		}
 
@@ -174,21 +227,28 @@ final class Preprocessor {
 	}
 
 	/**
-	 * @param array<string, string> $citations
+	 * The bibliography for a document's citations.
+	 *
+	 * @param array  $citations Citation keys and their text.
+	 * @param string $title Heading text.
 	 */
-	private function bibliography_html( array $citations ): string {
+	private function bibliography_html( array $citations, string $title ): string {
 		$items = array();
 		foreach ( $citations as $key => $text ) {
 			$id      = self::citation_id( $key );
 			$encoded = self::escape_html( $text );
-			$items[] = '<li id="' . $id . '">' . $encoded . '</li>';
+			// The empty span keeps links to the 1.6.0 and earlier id working.
+			$items[] = '<li id="' . $id . '"><span id="' . self::legacy_citation_id( $key ) . '"></span>' . $encoded . '</li>';
 		}
 
-		return '<div class="bristlecone-markdown-bibliography" role="doc-bibliography"><h2 class="bristlecone-markdown-bibliography-title">References</h2><ol>' . implode( '', $items ) . '</ol></div>';
+		return '<div class="bristlecone-markdown-bibliography" role="doc-bibliography"><h2 class="bristlecone-markdown-bibliography-title">' . self::escape_html( $title ) . '</h2><ol>' . implode( '', $items ) . '</ol></div>';
 	}
 
 	/**
-	 * @param callable(string): string $callback
+	 * Apply a callback to the text outside fenced code.
+	 *
+	 * @param string   $markdown Markdown source.
+	 * @param callable $callback Callback for text outside fences.
 	 */
 	private function map_outside_fences( string $markdown, callable $callback ): string {
 		$parts  = preg_split( '/(^ {0,3}(?:`{3,}|~{3,}).*$)/m', $markdown, -1, PREG_SPLIT_DELIM_CAPTURE );
@@ -215,6 +275,7 @@ final class Preprocessor {
 	 * pattern is not UTF-8 mode, which splits characters such as "Å" (C3 85)
 	 * and Greek "υ" (CF 85).
 	 *
+	 * @param string $markdown Markdown source.
 	 * @return list<string>
 	 */
 	private function split_lines( string $markdown ): array {
@@ -222,6 +283,13 @@ final class Preprocessor {
 		return explode( "\n", $markdown );
 	}
 
+	/**
+	 * Track whether a line opens or closes fenced code.
+	 *
+	 * @param string $line One line.
+	 * @param bool   $in_fence Whether the current line is inside fenced code.
+	 * @param string $fence The open fence's character.
+	 */
 	private function toggle_fence( string $line, bool &$in_fence, string &$fence ): bool {
 		if ( preg_match( '/^ {0,3}(`{3,}|~{3,})/', $line, $match ) ) {
 			$marker = $match[1];
@@ -240,11 +308,14 @@ final class Preprocessor {
 	}
 
 	/**
-	 * @param array<string, int> $used
+	 * A heading id not used earlier in the document and not reserved.
+	 *
+	 * @param string $text Text.
+	 * @param array  $used Ids already used.
 	 */
 	private function unique_slug( string $text, array &$used ): string {
 		$slug = $this->slug( $text );
-		if ( $slug === '' ) {
+		if ( '' === $slug ) {
 			$slug = 'section';
 		}
 		if ( ! isset( $used[ $slug ] ) ) {
@@ -260,6 +331,11 @@ final class Preprocessor {
 		return $slug . '-' . $suffix;
 	}
 
+	/**
+	 * A heading's id from its text.
+	 *
+	 * @param string $text Text.
+	 */
 	public function slug( string $text ): string {
 		$slug = mb_strtolower( trim( $text ), 'UTF-8' );
 		$slug = preg_replace( '/\s+/u', '-', $slug ) ?? $slug;
@@ -267,11 +343,39 @@ final class Preprocessor {
 		return mb_substr( $slug, 0, 80, 'UTF-8' );
 	}
 
+	/**
+	 * The anchor id of a citation.
+	 *
+	 * @param string $key Key.
+	 */
 	public static function citation_id( string $key ): string {
-		$slug = strtolower( preg_replace( '/[^a-zA-Z0-9]+/', '-', $key ) ?? $key );
-		return 'bits-ref-' . trim( $slug, '-' );
+		return 'bristlecone-markdown-ref-' . self::citation_slug( $key );
 	}
 
+	/**
+	 * The id citations had through 1.6.0.
+	 *
+	 * @param string $key Key.
+	 */
+	public static function legacy_citation_id( string $key ): string {
+		return 'bits-ref-' . self::citation_slug( $key );
+	}
+
+	/**
+	 * A citation key as an id fragment.
+	 *
+	 * @param string $key Key.
+	 */
+	private static function citation_slug( string $key ): string {
+		$slug = strtolower( preg_replace( '/[^a-zA-Z0-9]+/', '-', $key ) ?? $key );
+		return trim( $slug, '-' );
+	}
+
+	/**
+	 * Escape text for HTML.
+	 *
+	 * @param string $text Text.
+	 */
 	public static function escape_html( string $text ): string {
 		return htmlspecialchars( $text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );
 	}

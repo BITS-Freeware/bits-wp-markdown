@@ -98,6 +98,104 @@ namespace Bristlecone\Markdown {
 	function sanitize_textarea_field( $str ): string {
 		return trim( strip_tags( (string) $str ) );
 	}
+
+	/**
+	 * @param mixed $name
+	 * @param mixed $default_value
+	 * @return mixed
+	 */
+	function get_option( $name, $default_value = false ) {
+		return $default_value;
+	}
+
+	/**
+	 * @param mixed $args
+	 * @param mixed $defaults
+	 * @return array<string, mixed>
+	 */
+	function wp_parse_args( $args, $defaults = array() ): array {
+		return array_merge( (array) $defaults, is_array( $args ) ? $args : array() );
+	}
+
+	/**
+	 * @param mixed $post
+	 */
+	function has_blocks( $post = null ): bool {
+		return is_string( $post ) && str_contains( $post, '<!-- wp:' );
+	}
+
+	/**
+	 * Core's category and tag capabilities.
+	 *
+	 * @param mixed $taxonomy
+	 */
+	function get_taxonomy( $taxonomy ): ?object {
+		$caps = array(
+			'category' => array(
+				'assign_terms' => 'edit_posts',
+				'edit_terms'   => 'manage_categories',
+			),
+			'post_tag' => array(
+				'assign_terms' => 'edit_posts',
+				'edit_terms'   => 'manage_categories',
+			),
+		);
+		return isset( $caps[ $taxonomy ] ) ? (object) array( 'cap' => (object) $caps[ $taxonomy ] ) : null;
+	}
+
+	/**
+	 * @param mixed $capability
+	 */
+	function current_user_can( $capability ): bool {
+		return in_array( $capability, \Bristlecone\Markdown\Tests\StorageWpState::$caps, true );
+	}
+
+	/**
+	 * @param mixed $post_id
+	 * @param mixed $tags
+	 */
+	function wp_set_post_tags( $post_id, $tags = '', $append = false ): array {
+		\Bristlecone\Markdown\Tests\StorageWpState::$tags[ (int) $post_id ] = $tags;
+		return array();
+	}
+
+	/**
+	 * @param mixed $field
+	 * @param mixed $value
+	 * @param mixed $taxonomy
+	 */
+	function get_term_by( $field, $value, $taxonomy = '' ): ?object {
+		$id = \Bristlecone\Markdown\Tests\StorageWpState::$terms[ (string) $value ] ?? null;
+		return null === $id ? null : (object) array( 'term_id' => $id );
+	}
+
+	/**
+	 * @param mixed $term
+	 * @param mixed $taxonomy
+	 * @return array{term_id: int}
+	 */
+	function wp_insert_term( $term, $taxonomy ): array {
+		$id = 100 + count( \Bristlecone\Markdown\Tests\StorageWpState::$terms );
+		\Bristlecone\Markdown\Tests\StorageWpState::$terms[ (string) $term ]   = $id;
+		\Bristlecone\Markdown\Tests\StorageWpState::$created_terms[]           = (string) $term;
+		return array( 'term_id' => $id );
+	}
+
+	/**
+	 * @param mixed $post_id
+	 * @param mixed $ids
+	 */
+	function wp_set_post_categories( $post_id, $ids = array(), $append = false ): bool {
+		\Bristlecone\Markdown\Tests\StorageWpState::$categories[ (int) $post_id ] = $ids;
+		return true;
+	}
+
+	/**
+	 * @param mixed $thing
+	 */
+	function is_wp_error( $thing ): bool {
+		return false;
+	}
 }
 
 namespace Bristlecone\Markdown\Tests {
@@ -116,14 +214,34 @@ namespace Bristlecone\Markdown\Tests {
 
 		/** @var list<array<string, mixed>> */
 		public static array $updates = array();
+
+		/** @var list<string> */
+		public static array $caps = array();
+
+		/** @var array<string, int> */
+		public static array $terms = array();
+
+		/** @var list<string> */
+		public static array $created_terms = array();
+
+		/** @var array<int, mixed> */
+		public static array $tags = array();
+
+		/** @var array<int, mixed> */
+		public static array $categories = array();
 	}
 
 	final class StorageTest extends TestCase {
 
 		protected function setUp(): void {
-			StorageWpState::$meta    = array();
-			StorageWpState::$posts   = array();
-			StorageWpState::$updates = array();
+			StorageWpState::$meta          = array();
+			StorageWpState::$posts         = array();
+			StorageWpState::$updates       = array();
+			StorageWpState::$caps          = array();
+			StorageWpState::$terms         = array();
+			StorageWpState::$created_terms = array();
+			StorageWpState::$tags          = array();
+			StorageWpState::$categories    = array();
 		}
 
 		public function test_markdown_flag_keys_include_jetpack_and_native(): void {
@@ -304,6 +422,139 @@ namespace Bristlecone\Markdown\Tests {
 			$this->assertSame( 'Hello World', $update['post_title'] );
 			$this->assertStringNotContainsString( '<', $update['post_excerpt'] );
 			$this->assertStringContainsString( 'Short \\ note', $update['post_excerpt'] );
+		}
+
+		/**
+		 * A new post's save that never reaches wp_insert_post (a failed insert)
+		 * must not hand its front matter to the next new post.
+		 */
+		public function test_front_matter_from_a_failed_insert_does_not_reach_another_post(): void {
+			$storage = Storage::instance();
+
+			$storage->filter_insert_post_data(
+				array(
+					'post_type'    => 'post',
+					'post_content' => addslashes( "---\ntitle: Secret\nslug: secret\n---\nFirst" ),
+				),
+				array( 'ID' => 0 )
+			);
+
+			// The next post WordPress inserts is unrelated: a menu item, an
+			// attachment, or a post type without whole-document Markdown.
+			StorageWpState::$posts[ 81 ] = (object) array(
+				'ID'                    => 81,
+				'post_title'            => '',
+				'post_excerpt'          => '',
+				'post_name'             => '',
+				'post_content'          => '',
+				'post_content_filtered' => '',
+			);
+			$storage->on_insert_post( 81, StorageWpState::$posts[ 81 ] );
+
+			$this->assertSame( array(), StorageWpState::$updates );
+			$this->assertArrayNotHasKey( 81, StorageWpState::$meta );
+		}
+
+		public function test_front_matter_reaches_the_new_post_it_came_from(): void {
+			$storage = Storage::instance();
+			$source  = "---\ntitle: Hello There\n---\nBody";
+
+			$storage->filter_insert_post_data(
+				array(
+					'post_type'    => 'post',
+					'post_content' => addslashes( $source ),
+				),
+				array( 'ID' => 0 )
+			);
+
+			StorageWpState::$posts[ 82 ] = (object) array(
+				'ID'                    => 82,
+				'post_title'            => '',
+				'post_excerpt'          => '',
+				'post_name'             => '',
+				'post_content'          => '<p>Body</p>',
+				'post_content_filtered' => $source,
+			);
+			$storage->on_insert_post( 82, StorageWpState::$posts[ 82 ] );
+
+			$titles = array_column( array_map( '\\Bristlecone\\Markdown\\wp_unslash', StorageWpState::$updates ), 'post_title' );
+			$this->assertContains( 'Hello There', $titles );
+			$this->assertSame( array( 'title' => 'Hello There' ), StorageWpState::$meta[ 82 ][ Storage::META_FRONT_MATTER ] );
+		}
+
+		public function test_unrelated_insert_is_left_alone(): void {
+			StorageWpState::$posts[ 83 ] = (object) array(
+				'ID'                    => 83,
+				'post_content'          => '<p>x</p>',
+				'post_content_filtered' => '',
+			);
+
+			Storage::instance()->on_insert_post( 83, StorageWpState::$posts[ 83 ] );
+
+			$this->assertArrayNotHasKey( 83, StorageWpState::$meta );
+			$this->assertSame( array(), StorageWpState::$updates );
+		}
+
+		public function test_whole_document_save_keeps_shortcode_free_url_paragraph_plain(): void {
+			$data = Storage::instance()->filter_insert_post_data(
+				array(
+					'post_type'    => 'post',
+					'post_content' => addslashes( "Watch this:\n\nhttps://www.youtube.com/watch?v=abc" ),
+				),
+				array( 'ID' => 84 )
+			);
+
+			$this->assertStringContainsString( '<p>https://www.youtube.com/watch?v=abc</p>', stripslashes( $data['post_content'] ) );
+		}
+
+		public function test_front_matter_slug_is_applied_only_when_it_changes(): void {
+			StorageWpState::$posts[ 90 ] = (object) array(
+				'ID'           => 90,
+				'post_title'   => 'Kept',
+				'post_excerpt' => 'Kept',
+				'post_name'    => 'edited-in-wordpress',
+			);
+			StorageWpState::$meta[ 90 ]  = array( Storage::META_FRONT_MATTER => array( 'slug' => 'from-front-matter' ) );
+
+			FrontMatterMapper::instance()->apply( 90, array( 'slug' => 'from-front-matter' ) );
+			$this->assertSame( array(), StorageWpState::$updates );
+
+			FrontMatterMapper::instance()->apply( 90, array( 'slug' => 'a-new-slug' ) );
+			$this->assertCount( 1, StorageWpState::$updates );
+			$this->assertSame( 'a-new-slug', StorageWpState::$updates[0]['post_name'] );
+		}
+
+		public function test_front_matter_categories_need_capabilities(): void {
+			StorageWpState::$posts[ 91 ] = (object) array(
+				'ID'           => 91,
+				'post_title'   => 'x',
+				'post_excerpt' => 'x',
+				'post_name'    => 'x',
+			);
+			StorageWpState::$terms['News'] = 7;
+			$front_matter                  = array(
+				'categories' => array( 'News', 'Brand New' ),
+				'tags'       => 'a, b',
+			);
+
+			// A subscriber-level user: nothing is assigned or created.
+			FrontMatterMapper::instance()->apply( 91, $front_matter );
+			$this->assertArrayNotHasKey( 91, StorageWpState::$categories );
+			$this->assertArrayNotHasKey( 91, StorageWpState::$tags );
+			$this->assertSame( array(), StorageWpState::$created_terms );
+
+			// An author: existing categories and tags are assigned, nothing is created.
+			StorageWpState::$caps = array( 'edit_posts' );
+			FrontMatterMapper::instance()->apply( 91, $front_matter );
+			$this->assertSame( array( 7 ), StorageWpState::$categories[ 91 ] );
+			$this->assertSame( array( 'a', 'b' ), StorageWpState::$tags[ 91 ] );
+			$this->assertSame( array(), StorageWpState::$created_terms );
+
+			// An editor may create the missing category.
+			StorageWpState::$caps = array( 'edit_posts', 'manage_categories' );
+			FrontMatterMapper::instance()->apply( 91, $front_matter );
+			$this->assertSame( array( 'Brand New' ), StorageWpState::$created_terms );
+			$this->assertCount( 2, StorageWpState::$categories[ 91 ] );
 		}
 	}
 }

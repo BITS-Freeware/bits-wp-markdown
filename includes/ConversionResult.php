@@ -1,4 +1,9 @@
 <?php
+/**
+ * Result of converting Markdown to HTML.
+ *
+ * @package BristleconeMarkdown
+ */
 
 declare(strict_types=1);
 
@@ -10,7 +15,12 @@ namespace Bristlecone\Markdown;
 final class ConversionResult {
 
 	/**
-	 * @param array<string, mixed> $front_matter
+	 * Hold the HTML and what the parser found while converting.
+	 *
+	 * @param string $html HTML.
+	 * @param array  $front_matter Parsed front matter.
+	 * @param bool   $has_math Has math.
+	 * @param bool   $has_code Has code.
 	 */
 	public function __construct(
 		public readonly string $html,
