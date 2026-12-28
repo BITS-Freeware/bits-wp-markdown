@@ -41,6 +41,23 @@ final class ParserTest extends TestCase {
 		$this->assertStringContainsString( 'bristlecone-markdown-footnotes', $html );
 	}
 
+	public function test_footnote_labels_match_regardless_of_letter_case(): void {
+		$html = $this->html( "Text[^Note]\n\n[^note]: The footnote.\n", array( 'id' => '7' ) );
+		$this->assertStringContainsString( 'href="#bristlecone-markdown-fn-7-note"', $html );
+		$this->assertStringContainsString( 'The footnote.', $html );
+		$this->assertStringNotContainsString( '[^Note]', $html );
+	}
+
+	public function test_bare_url_in_brackets_leaves_the_closing_bracket_out(): void {
+		$html = $this->html( 'Text [see http://example.com/?q=1] here.' );
+		$this->assertStringContainsString( '<a href="http://example.com/?q=1">http://example.com/?q=1</a>]', $html );
+	}
+
+	public function test_emphasis_around_strikethrough_touching_words(): void {
+		$html = $this->html( 'foo**~~bar~~**baz' );
+		$this->assertStringContainsString( 'foo<strong><del>bar</del></strong>baz', $html );
+	}
+
 	public function test_math_and_sup_sub(): void {
 		$html = $this->html( 'Area is $x^2$ and 100m^2 and x~z and y^(a+b)^.' );
 		$this->assertStringContainsString( 'bristlecone-markdown-math', $html );
