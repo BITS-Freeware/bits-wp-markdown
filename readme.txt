@@ -4,7 +4,7 @@ Tags: markdown, editor, writing, comments, gutenberg
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 1.6.1
+Stable tag: 1.6.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -136,6 +136,13 @@ New previews and new saves omit the permalink `#` glyph. HTML already stored in 
 
 == Changelog ==
 
+= 1.6.3 =
+* Security: updates the bundled Markdown parser (league/commonmark 2.12.0) for a denial-of-service advisory in its Embed extension. Bristlecone Markdown does not load that extension, so sites were not exposed, but the update keeps the bundled parser free of known advisories.
+* Changed: the parser update also brings its upstream fixes. Footnote labels now match regardless of letter case, as on GitHub; a bare web address inside square brackets no longer takes the closing bracket into the link; and emphasis next to strikethrough text works as it does on GitHub.
+
+= 1.6.2 =
+* Security: updates the bundled Markdown parser (league/commonmark 2.11.3) so that a small, crafted Markdown document can no longer get around its limits on table cells and placeholders and use up the site’s memory.
+
 = 1.6.1 =
 * Fixed: shortcodes with quoted attributes, such as galleries, captions, and forms, no longer break when a whole-document post is saved. Posts saved by earlier versions are repaired once, in the background, from their Markdown source.
 * Fixed: a web address alone in its own paragraph embeds again (YouTube and other oEmbed providers). Affected posts are repaired by the same background pass.
@@ -215,6 +222,12 @@ New previews and new saves omit the permalink `#` glyph. HTML already stored in 
 * Jetpack Markdown coexistence: skip conversion while that module is active, then adopt existing Markdown posts.
 
 == Upgrade Notice ==
+
+= 1.6.3 =
+Updates the bundled Markdown parser to clear a security advisory and pick up its parsing fixes. Recommended for all sites.
+
+= 1.6.2 =
+Security update for the bundled Markdown parser. Recommended for all sites.
 
 = 1.6.1 =
 Fixes shortcodes and video embeds on posts saved with whole-document Markdown, and repairs affected posts in the background. Also tightens comment markup. Recommended for all sites.
