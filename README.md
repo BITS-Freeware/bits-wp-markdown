@@ -22,7 +22,7 @@ composer test
 
 ## Dependency Updates
 
-Dependabot (`.github/dependabot.yml`) opens weekly pull requests for Composer and GitHub Actions updates, grouping minor and patch releases. CI (`.github/workflows/ci.yml`) runs the test suite on PHP 8.3, 8.4, and 8.5 and runs `composer audit` on every push and pull request, and weekly on a schedule so a newly published advisory turns the audit job red. KaTeX in `assets/vendor/katex/` is copied in by hand and is not covered by either.
+Dependabot (`.github/dependabot.yml`) opens weekly pull requests for Composer and GitHub Actions updates, grouping minor and patch releases. It leaves the WordPress copy the tests load (`roots/wordpress-no-content`) on 6.4, because CI already tests the latest release. CI (`.github/workflows/ci.yml`) runs the test suite on PHP 8.3, 8.4, and 8.5, each against WordPress 6.4 (the oldest supported release, pinned in `composer.lock`) and the latest release, and runs `composer audit` on every push and pull request, and weekly on a schedule so a newly published advisory turns the audit job red. KaTeX in `assets/vendor/katex/` is copied in by hand and is not covered by either.
 
 The Gutenberg block is plain `wp.*` JavaScript (no build step). Editor writing-surface craft notes: `PRODUCT.md`, `DESIGN.md`, `docs/impeccable.md`.
 

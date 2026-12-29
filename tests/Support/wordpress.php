@@ -68,6 +68,15 @@ $GLOBALS['bristlecone_markdown_test_transient_writes'] = 0;
 
 require ABSPATH . 'wp-includes/plugin.php';
 require ABSPATH . 'wp-includes/formatting.php';
+// The HTML API and the token map it needs, which kses uses in newer
+// releases. Load the files that the installed core's wp-settings.php
+// loads, in its order, so this works on the oldest supported release and
+// on the latest one alike.
+preg_match_all( "#require ABSPATH \\. WPINC \\. '(/(?:class-wp-token-map|html-api/[^']+)\\.php)';#", (string) file_get_contents( ABSPATH . 'wp-settings.php' ), $bristlecone_markdown_html_api );
+foreach ( $bristlecone_markdown_html_api[1] as $bristlecone_markdown_file ) {
+	require_once ABSPATH . WPINC . $bristlecone_markdown_file;
+}
+unset( $bristlecone_markdown_html_api, $bristlecone_markdown_file );
 require ABSPATH . 'wp-includes/kses.php';
 require ABSPATH . 'wp-includes/shortcodes.php';
 require ABSPATH . 'wp-includes/class-wp-post.php';

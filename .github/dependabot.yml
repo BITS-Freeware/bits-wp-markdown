@@ -13,6 +13,11 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # Tests run against the oldest supported WordPress on purpose. CI also
+      # runs them against the latest release.
+      - dependency-name: roots/wordpress-no-content
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
     open-pull-requests-limit: 5
 
   - package-ecosystem: github-actions
