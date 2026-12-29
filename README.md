@@ -71,6 +71,7 @@ Every public page about Bristlecone Markdown, site by site. After each release o
 | Site | Page | What It Carries |
 | --- | --- | --- |
 | bristleconeit.com | [https://bristleconeit.com/bristlecone-markdown/](https://bristleconeit.com/bristlecone-markdown/) | Product page: features, requirements, links, and release notes |
+| bristleconeit.com | [https://bristleconeit.com/wordpress-plugins/](https://bristleconeit.com/wordpress-plugins/) | Plugins index: one card with summary, current version, and links |
 | bristleconeit.com | [https://bristleconeit.com/freeware/](https://bristleconeit.com/freeware/) | Freeware list: one-line summary and link |
 | WordPress.org | [https://wordpress.org/plugins/bristlecone-markdown/](https://wordpress.org/plugins/bristlecone-markdown/) | Directory listing, built from `readme.txt` by each release |
 
