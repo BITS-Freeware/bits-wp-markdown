@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "4b97aae98b00e37326e043f9d59df379",
+    "content-hash": "293e77cec0e29d7ef633faee19d2f030",
     "packages": [
         {
             "name": "dflydev/dot-access-data",
@@ -2444,23 +2444,23 @@
         },
         {
             "name": "roots/wordpress-no-content",
-            "version": "6.4.15",
+            "version": "7.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/WordPress/WordPress.git",
-                "reference": "6.4.15"
+                "reference": "7.2"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://downloads.w.org/release/wordpress-6.4.15-no-content.zip",
-                "reference": "6.4.15",
-                "shasum": "a998415452b31494201dc09aa35afaf358a37a4c"
+                "url": "https://downloads.wordpress.org/release/wordpress-7.2-no-content.zip",
+                "reference": "7.2",
+                "shasum": "8713a7e2dba2fc7fed66c9085ced2f38cc33bd44"
             },
             "require": {
-                "php": ">= 7.0.0"
+                "php": ">= 7.4"
             },
             "provide": {
-                "wordpress/core-implementation": "6.4.15"
+                "wordpress/core-implementation": "7.2"
             },
             "suggest": {
                 "ext-curl": "Performs remote request operations.",
@@ -2498,12 +2498,12 @@
             ],
             "support": {
                 "docs": "https://developer.wordpress.org/",
-                "forum": "https://wordpress.org/support/",
-                "irc": "irc://irc.freenode.net/wordpress",
-                "issues": "https://core.trac.wordpress.org/",
+                "forum": "https://wordpress.org/support/forums/",
+                "irc": "irc://irc.libera.chat/wordpress",
+                "issues": "https://core.trac.wordpress.org/tickets/latest",
                 "rss": "https://wordpress.org/news/feed/",
-                "source": "https://core.trac.wordpress.org/browser",
-                "wiki": "https://codex.wordpress.org/"
+                "security": "https://hackerone.com/wordpress",
+                "source": "https://core.trac.wordpress.org/browser"
             },
             "funding": [
                 {
@@ -2511,7 +2511,7 @@
                     "type": "other"
                 }
             ],
-            "time": "2026-11-18T20:42:17+00:00"
+            "time": "2026-12-08T15:32:29+00:00"
         },
         {
             "name": "sebastian/cli-parser",
